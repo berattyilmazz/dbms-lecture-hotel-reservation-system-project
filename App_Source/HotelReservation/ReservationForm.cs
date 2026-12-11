@@ -310,7 +310,7 @@ namespace HotelReservation
                     SELECT PaymentId, Amount, PaymentDate, PaymentMethod, Status
                     FROM Payments
                     WHERE ReservationId = @reservationId
-                    ORDER BY PaymentId;
+                    ORDER BY PaymentId DESC;
                 ";
 
                 using SqlCommand command = new SqlCommand(query, connection);

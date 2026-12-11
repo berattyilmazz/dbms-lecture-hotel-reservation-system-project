@@ -168,12 +168,12 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT
-        r.RoomId,
         r.RoomNumber,
         t.Name AS RoomType,
         t.Capacity,
         r.FloorNumber,
-        r.NightlyPrice
+        r.NightlyPrice,
+        r.RoomId
     FROM Rooms r
     INNER JOIN RoomTypes t ON t.RoomTypeId = r.RoomTypeId
     WHERE r.Status <> N'Maintenance'

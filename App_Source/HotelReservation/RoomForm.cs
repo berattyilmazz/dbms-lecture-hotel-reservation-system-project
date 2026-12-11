@@ -178,13 +178,13 @@ namespace HotelReservation
 
                 string query = @"
                     SELECT
-                        r.RoomId,
-                        r.RoomTypeId,
                         r.RoomNumber,
                         t.Name AS RoomType,
                         r.FloorNumber,
                         r.NightlyPrice,
-                        r.Status
+                        r.Status,
+                        r.RoomId,
+                        r.RoomTypeId
                     FROM Rooms r
                     INNER JOIN RoomTypes t ON t.RoomTypeId = r.RoomTypeId
                     ORDER BY r.RoomNumber;
