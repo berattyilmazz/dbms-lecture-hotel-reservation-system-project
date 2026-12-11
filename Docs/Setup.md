@@ -12,9 +12,14 @@
 1. Create a database named `HotelReservationDb`.
 2. Open and run `Database_Scripts/01_schema.sql` once.
 3. Check that the seven tables were created.
+4. Open and run `Database_Scripts/04_rooms_reservations.sql`.
 
 Run the schema script only on a new database. It creates tables and
 will report errors if the tables already exist.
+
+The `04` script adds the sample room types, the triggers and the
+stored procedures for rooms and reservations. It can be run again
+after a change.
 
 ## Connection and Run
 
@@ -32,6 +37,7 @@ dotnet run --project .\App_Source\HotelReservation\HotelReservation.csproj
 
 This connection setting applies only to the current terminal session.
 For another SQL Server instance, change the server name accordingly.
+For SQL Server Express, use `Server=localhost\SQLEXPRESS`.
 
 ## First Admin Account
 
