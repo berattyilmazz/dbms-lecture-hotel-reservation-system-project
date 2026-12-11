@@ -44,9 +44,17 @@ namespace HotelReservation
             btnLogout.Width = 180;
             btnLogout.Click += LogoutButton_Click;
 
+            // Yedekleme ekranı yalnızca Admin için açılır.
+            Button btnBackup = new Button();
+            btnBackup.Text = "Backup and Restore";
+            btnBackup.Location = new Point(230, 120);
+            btnBackup.Width = 180;
+            btnBackup.Enabled = UserSession.IsAdmin;
+            btnBackup.Click += BackupButton_Click;
             Controls.Add(lblWelcome);
             Controls.Add(lblPermissions);
             Controls.Add(btnUsers);
+            Controls.Add(btnBackup);
             Controls.Add(btnLogout);
         }
 
@@ -61,6 +69,20 @@ namespace HotelReservation
 
             using AdminForm adminForm = new AdminForm();
             adminForm.ShowDialog(this);
+        }
+
+
+        // Yedekleme ve geri yükleme ekranını açar.
+        private void BackupButton_Click(object? sender, EventArgs e)
+        {
+            if (!UserSession.IsAdmin)
+            {
+                MessageBox.Show("Only Admin can manage backups.");
+                return;
+            }
+
+            using BackupRestoreForm backupForm = new BackupRestoreForm();
+            backupForm.ShowDialog(this);
         }
 
         // Oturum bilgilerini temizler ve menüyü kapatır.

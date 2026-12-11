@@ -13,9 +13,9 @@ GO
 
 -- Yanlışlıkla çalışmasını önlemek için başlangıç değeri 0.
 -- Geri yükleme yapmak istediğinde 1 olarak değiştir.
-DECLARE @DevamEt BIT = 0;
+DECLARE @Proceed BIT = 0;
 
-IF @DevamEt = 1
+IF @Proceed = 1
 BEGIN
     BEGIN TRY
         -- Veritabanını tek kullanıcı moduna alır.
@@ -29,12 +29,11 @@ BEGIN
         FROM DISK = N'C:\Yedekler\HotelReservationDb.bak'
         WITH REPLACE, CHECKSUM, STATS = 10;
 
-        -- İşlem bitince veritabanını tekrar
-        -- çok kullanıcılı moda alır.
+        -- İşlem bitince çok kullanıcılı moda geri döner.
         ALTER DATABASE HotelReservationDb
         SET MULTI_USER;
 
-        PRINT N'Veritabanı başarıyla geri yüklendi.';
+        PRINT N'Database restored successfully.';
     END TRY
     BEGIN CATCH
         -- Hata oluşursa çok kullanıcılı moda dönmeyi dener.
@@ -43,7 +42,7 @@ BEGIN
             SET MULTI_USER;
         END TRY
         BEGIN CATCH
-            PRINT N'Veritabanı çok kullanıcılı moda alınamadı. SQL Server üzerinden kontrol edin.';
+            PRINT N'Could not return the database to MULTI_USER mode. Check SQL Server.';
         END CATCH;
 
         -- Asıl hatayı kullanıcıya gösterir.
@@ -52,6 +51,6 @@ BEGIN
 END
 ELSE
 BEGIN
-    PRINT N'Geri yükleme yapılmadı. Devam etmek için @DevamEt değerini 1 yapın.';
+    PRINT N'Restore was not started. Set @Proceed to 1 to continue.';
 END;
 GO

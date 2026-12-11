@@ -62,7 +62,7 @@ CREATE TABLE Rooms
         CHECK (NightlyPrice >= 0),
 
     -- Durum girilmezse oda başlangıçta müsait olur.
-    Status NVARCHAR(20) NOT NULL DEFAULT N'Müsait',
+    Status NVARCHAR(20) NOT NULL DEFAULT N'Available',
 
     -- Bu sütun, RoomTypes tablosundaki bir kayda bağlanır.
     FOREIGN KEY (RoomTypeId) REFERENCES RoomTypes(RoomTypeId),
@@ -71,7 +71,7 @@ CREATE TABLE Rooms
     CHECK (LEN(LTRIM(RTRIM(RoomNumber))) > 0),
 
     -- Oda durumu bu değerlerden biri olmalıdır.
-    CHECK (Status IN (N'Müsait', N'Rezerve', N'Dolu', N'Bakımda'))
+    CHECK (Status IN (N'Available', N'Reserved', N'Occupied', N'Maintenance'))
 );
 GO
 
@@ -218,7 +218,7 @@ CREATE TABLE Reservations
         CHECK (TotalAmount >= 0),
 
     -- Yeni rezervasyonun durumu varsayılan olarak Rezerve olur.
-    Status NVARCHAR(20) NOT NULL DEFAULT N'Rezerve',
+    Status NVARCHAR(20) NOT NULL DEFAULT N'Reserved',
 
     -- Rezervasyonun sisteme kaydedildiği tarih ve saat.
     CreatedAt DATETIME2(0) NOT NULL DEFAULT SYSDATETIME(),
@@ -235,10 +235,10 @@ CREATE TABLE Reservations
     -- Rezervasyon durumu bu değerlerden biri olmalıdır.
     CHECK (
         Status IN (
-            N'Rezerve',
-            N'Giriş Yapıldı',
-            N'Tamamlandı',
-            N'İptal'
+            N'Reserved',
+            N'CheckedIn',
+            N'Completed',
+            N'Cancelled'
         )
     )
 );
@@ -278,13 +278,13 @@ CREATE TABLE Payments
     PaymentMethod NVARCHAR(30),
 
     -- Yeni ödeme kaydının varsayılan durumu Bekliyor olur.
-    Status NVARCHAR(20) NOT NULL DEFAULT N'Bekliyor',
+    Status NVARCHAR(20) NOT NULL DEFAULT N'Pending',
 
     -- Ödeme, var olan bir rezervasyona bağlanmalıdır.
     FOREIGN KEY (ReservationId) REFERENCES Reservations(ReservationId),
 
     -- Ödeme durumu bu değerlerden biri olmalıdır.
-    CHECK (Status IN (N'Bekliyor', N'Tamamlandı', N'İptal'))
+    CHECK (Status IN (N'Pending', N'Completed', N'Cancelled'))
 );
 GO
 
