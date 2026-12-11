@@ -53,11 +53,46 @@ namespace HotelReservation
             btnBackup.Width = 180;
             btnBackup.Height = 35; btnBackup.Enabled = UserSession.IsAdmin;
             btnBackup.Click += BackupButton_Click;
+
+            // Oda yönetimi ekranı, okuma yetkisi olanlara açılır.
+            Button btnRooms = new Button();
+            btnRooms.Text = "Room Management";
+            btnRooms.Location = new Point(30, 200);
+            btnRooms.Width = 180;
+            btnRooms.Height = 35;
+            btnRooms.Enabled = UserSession.CanRead;
+            btnRooms.Click += RoomsButton_Click;
+
+            // Rezervasyon ve ödeme ekranı.
+            Button btnReservations = new Button();
+            btnReservations.Text = "Reservations";
+            btnReservations.Location = new Point(230, 200);
+            btnReservations.Width = 180;
+            btnReservations.Height = 35;
+            btnReservations.Enabled = UserSession.CanRead;
+            btnReservations.Click += ReservationsButton_Click;
+
             Controls.Add(lblWelcome);
             Controls.Add(lblPermissions);
             Controls.Add(btnUsers);
             Controls.Add(btnBackup);
             Controls.Add(btnLogout);
+            Controls.Add(btnRooms);
+            Controls.Add(btnReservations);
+        }
+
+        // Oda yönetimi ekranını açar.
+        private void RoomsButton_Click(object? sender, EventArgs e)
+        {
+            using RoomForm roomForm = new RoomForm();
+            roomForm.ShowDialog(this);
+        }
+
+        // Rezervasyon ve ödeme ekranını açar.
+        private void ReservationsButton_Click(object? sender, EventArgs e)
+        {
+            using ReservationForm reservationForm = new ReservationForm();
+            reservationForm.ShowDialog(this);
         }
 
         // Kullanıcı yönetimi ekranını açar.
