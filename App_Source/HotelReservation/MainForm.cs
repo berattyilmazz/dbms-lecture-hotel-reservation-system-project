@@ -1,0 +1,73 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace HotelReservation
+{
+    // Girişten sonra açılacak ana menü.
+    internal class MainForm : Form
+    {
+        public MainForm()
+        {
+            Text = "Hotel Reservation System - Main Menu";
+            Size = new Size(500, 300);
+            StartPosition = FormStartPosition.CenterScreen;
+
+            // Giriş yapan kullanıcının adını gösterir.
+            Label lblWelcome = new Label();
+            lblWelcome.Text = "Welcome, " + UserSession.UserName;
+            lblWelcome.Location = new Point(30, 30);
+            lblWelcome.AutoSize = true;
+
+            // Kullanıcının yetkilerini ekranda gösterir.
+            Label lblPermissions = new Label();
+            lblPermissions.Text =
+                "Read: " + UserSession.CanRead +
+                "   Insert: " + UserSession.CanInsert +
+                "   Update: " + UserSession.CanUpdate +
+                "   Delete: " + UserSession.CanDelete;
+            lblPermissions.Location = new Point(30, 70);
+            lblPermissions.AutoSize = true;
+
+            // Kullanıcı yönetimi yalnızca Admin için açılır.
+            Button btnUsers = new Button();
+            btnUsers.Text = "User Management";
+            btnUsers.Location = new Point(30, 120);
+            btnUsers.Width = 180;
+            btnUsers.Enabled = UserSession.IsAdmin;
+            btnUsers.Click += UsersButton_Click;
+
+            // Ana menüyü kapatır.
+            Button btnLogout = new Button();
+            btnLogout.Text = "Log Out";
+            btnLogout.Location = new Point(30, 160);
+            btnLogout.Width = 180;
+            btnLogout.Click += LogoutButton_Click;
+
+            Controls.Add(lblWelcome);
+            Controls.Add(lblPermissions);
+            Controls.Add(btnUsers);
+            Controls.Add(btnLogout);
+        }
+
+        // Kullanıcı yönetimi ekranını açar.
+        private void UsersButton_Click(object? sender, EventArgs e)
+        {
+            if (!UserSession.IsAdmin)
+            {
+                MessageBox.Show("Only Admin can manage users.");
+                return;
+            }
+
+            using AdminForm adminForm = new AdminForm();
+            adminForm.ShowDialog(this);
+        }
+
+        // Oturum bilgilerini temizler ve menüyü kapatır.
+        private void LogoutButton_Click(object? sender, EventArgs e)
+        {
+            UserSession.Clear();
+            Close();
+        }
+    }
+}

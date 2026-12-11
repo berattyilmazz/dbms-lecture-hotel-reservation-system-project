@@ -88,11 +88,22 @@ namespace HotelReservation
 
                 if (success)
                 {
-                    MessageBox.Show(
-                        "Login successful. Welcome, " + UserSession.UserName
-                    );
+                    // Giriş ekranını geçici olarak gizle.
+                    Hide();
 
-                    // Ana menüyü sonraki adımda buraya bağlayacağız.
+                    try
+                    {
+                        // Ana menüyü aç.
+                        using MainForm mainForm = new MainForm();
+                        mainForm.ShowDialog();
+                    }
+                    finally
+                    {
+                        // Ana menü kapandığında oturumu temizle
+                        // ve giriş ekranını tekrar göster.
+                        UserSession.Clear();
+                        Show();
+                    }
                 }
                 else
                 {
