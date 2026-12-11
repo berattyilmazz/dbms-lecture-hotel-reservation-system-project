@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Uygulama bir Windows programı olarak açılacak. -->
+    <OutputType>WinExe</OutputType>
+
+    <!-- Proje .NET 8 ve Windows için hazırlanıyor. -->
+    <TargetFramework>net8.0-windows</TargetFramework>
+
+    <!-- Windows Forms ekranlarını kullanabilmek için açılır. -->
+    <UseWindowsForms>true</UseWindowsForms>
+
+    <!-- Boş değerler hakkında uyarı alınmasını sağlar. -->
+    <Nullable>enable</Nullable>
+
+    <!-- Sık kullanılan C# kütüphanelerini otomatik ekler. -->
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- C# uygulamasının SQL Server'a bağlanmasını sağlar. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+  </ItemGroup>
+
+</Project>
