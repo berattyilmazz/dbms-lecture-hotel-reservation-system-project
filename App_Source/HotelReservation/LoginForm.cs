@@ -45,6 +45,7 @@ namespace HotelReservation
             btnLogin.Text = "Log In";
             btnLogin.Location = new Point(145, 115);
             btnLogin.Width = 190;
+            btnLogin.Height = 35;
             btnLogin.Click += LoginButton_Click;
 
             // İlk Admin hesabını oluşturma butonu.
@@ -52,6 +53,7 @@ namespace HotelReservation
             btnSetup.Text = "Initial Admin Setup";
             btnSetup.Location = new Point(145, 155);
             btnSetup.Width = 190;
+            btnSetup.Height = 35;
             btnSetup.Click += SetupButton_Click;
 
             // Hazırlanan nesneleri pencereye ekle.

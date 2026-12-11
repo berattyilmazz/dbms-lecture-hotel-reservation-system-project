@@ -58,6 +58,7 @@ namespace HotelReservation
             btnAdd.Text = "Add User";
             btnAdd.Location = new Point(590, 20);
             btnAdd.Width = 130;
+            btnAdd.Height = 35;
             btnAdd.Click += AddUser_Click;
 
             // Seçilen kullanıcının yetkileri.
@@ -81,6 +82,7 @@ namespace HotelReservation
             btnSave.Text = "Save Permissions";
             btnSave.Location = new Point(475, 70);
             btnSave.Width = 150;
+            btnSave.Height = 35;
             btnSave.Click += SavePermissions_Click;
 
             // Kullanıcıların listeleneceği tablo.

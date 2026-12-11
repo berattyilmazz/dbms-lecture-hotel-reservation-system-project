@@ -34,6 +34,7 @@ namespace HotelReservation
             btnUsers.Text = "User Management";
             btnUsers.Location = new Point(30, 120);
             btnUsers.Width = 180;
+            btnUsers.Height = 35;
             btnUsers.Enabled = UserSession.IsAdmin;
             btnUsers.Click += UsersButton_Click;
 
@@ -42,6 +43,7 @@ namespace HotelReservation
             btnLogout.Text = "Log Out";
             btnLogout.Location = new Point(30, 160);
             btnLogout.Width = 180;
+            btnLogout.Height = 35;
             btnLogout.Click += LogoutButton_Click;
 
             // Yedekleme ekranı yalnızca Admin için açılır.
@@ -49,7 +51,7 @@ namespace HotelReservation
             btnBackup.Text = "Backup and Restore";
             btnBackup.Location = new Point(230, 120);
             btnBackup.Width = 180;
-            btnBackup.Enabled = UserSession.IsAdmin;
+            btnBackup.Height = 35; btnBackup.Enabled = UserSession.IsAdmin;
             btnBackup.Click += BackupButton_Click;
             Controls.Add(lblWelcome);
             Controls.Add(lblPermissions);

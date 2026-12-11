@@ -43,18 +43,21 @@ namespace HotelReservation
             Button btnBrowse = new Button();
             btnBrowse.Text = "Browse";
             btnBrowse.Location = new Point(490, 65);
+            btnBrowse.Height = 35;
             btnBrowse.Click += BrowseButton_Click;
 
             Button btnBackup = new Button();
             btnBackup.Text = "Backup";
             btnBackup.Location = new Point(110, 120);
             btnBackup.Width = 150;
+            btnBackup.Height = 35;
             btnBackup.Click += BackupButton_Click;
 
             Button btnRestore = new Button();
             btnRestore.Text = "Restore";
             btnRestore.Location = new Point(280, 120);
             btnRestore.Width = 150;
+            btnRestore.Height = 35;
             btnRestore.Click += RestoreButton_Click;
 
             Controls.Add(lblInfo);
