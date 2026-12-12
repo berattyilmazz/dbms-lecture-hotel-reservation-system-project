@@ -422,7 +422,8 @@ namespace HotelReservation
 
             using OpenFileDialog dialog = new OpenFileDialog();
             dialog.Title = "Import Customers";
-            dialog.Filter = "CSV or text files (*.csv;*.txt)|*.csv;*.txt";
+            dialog.Filter =
+                "Customer files (*.xlsx;*.csv;*.txt)|*.xlsx;*.csv;*.txt";
 
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
@@ -512,8 +513,13 @@ namespace HotelReservation
 
             using SaveFileDialog dialog = new SaveFileDialog();
             dialog.Title = "Export " + name;
-            dialog.Filter = "CSV file (*.csv)|*.csv|Text file (*.txt)|*.txt";
-            dialog.FileName = name + ".csv";
+            dialog.Filter =
+                "Excel file (*.xlsx)|*.xlsx|" +
+                "CSV file (*.csv)|*.csv|" +
+                "Text file (*.txt)|*.txt";
+
+            // Uzantıyı, seçilen dosya türüne göre pencere kendisi ekler.
+            dialog.FileName = name;
 
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
