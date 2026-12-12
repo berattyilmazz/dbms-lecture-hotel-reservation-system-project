@@ -13,6 +13,7 @@
 2. Open and run `Database_Scripts/01_schema.sql` once.
 3. Check that the seven tables were created.
 4. Open and run `Database_Scripts/04_rooms_reservations.sql`.
+5. Open and run `Database_Scripts/05_customers_archive_import.sql`.
 
 Run the schema script only on a new database. It creates tables and
 will report errors if the tables already exist.
@@ -20,6 +21,10 @@ will report errors if the tables already exist.
 The `04` script adds the sample room types, the triggers and the
 stored procedures for rooms and reservations. It can be run again
 after a change.
+
+The `05` script adds the `DeletedCustomerRecords` table, extra columns
+for the reservation archive, and the stored procedures for deleting and
+importing. Run it after `04`. It can also be run again.
 
 ## Connection and Run
 
@@ -47,6 +52,21 @@ For SQL Server Express, use `Server=localhost\SQLEXPRESS`.
 
 The initial setup is available only when the `AppUsers` table is empty.
 Do not share or commit passwords.
+
+## Customer Import and Export
+
+Open **Customers** and click **Import Customers** to load a `.csv` or
+`.txt` file into the `Customers` table. The first line must contain the
+column names:
+
+`FirstName, LastName, NationalId, PassportNo, Phone, Email`
+
+Columns can be separated by semicolons, commas or tabs. Rows with missing
+or duplicate information are skipped and listed with the reason.
+
+`Docs/Samples/customers_sample.csv` is an example with made-up data.
+Its last three rows are wrong on purpose: five rows are added to an empty
+table and three are skipped.
 
 ## Backup and Restore
 
