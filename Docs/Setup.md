@@ -55,14 +55,15 @@ Do not share or commit passwords.
 
 ## Customer Import and Export
 
-Open **Customers** and click **Import Customers** to load a `.csv` or
-`.txt` file into the `Customers` table. The first line must contain the
-column names:
+Open **Customers** and click **Import Customers** to load an `.xlsx`,
+`.csv` or `.txt` file into the `Customers` table. The first line must
+contain the column names:
 
 `FirstName, LastName, NationalId, PassportNo, Phone, Email`
 
-Columns can be separated by semicolons, commas or tabs. Rows with missing
-or duplicate information are skipped and listed with the reason.
+In `.csv` and `.txt` files, columns can be separated by semicolons,
+commas or tabs. In `.xlsx` files, the first sheet is read. Rows with
+missing or duplicate information are skipped and listed with the reason.
 
 `Docs/Samples/customers_sample.csv` is an example with made-up data.
 Its last three rows are wrong on purpose: five rows are added to an empty
