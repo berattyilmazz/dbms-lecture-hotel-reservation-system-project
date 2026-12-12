@@ -1,0 +1,9 @@
+FirstName;LastName;NationalId;PassportNo;Phone;Email
+Ayşe;Yılmaz;10000000001;;+90 555 000 0001;ayse@example.com
+Mehmet;Çelik;10000000002;;+90 555 000 0002;mehmet@example.com
+Gülşen;Öztürk;10000000003;;;gulsen@example.com
+John;Smith;;P1234567;+44 20 0000 0000;john@example.com
+Maria;"Garcia; Lopez";;X7654321;;
+Ayşe;Tekrar;10000000001;;;
+;Eksik;10000000004;;;
+Kısa;Kimlik;123;;;
