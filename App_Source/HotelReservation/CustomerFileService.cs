@@ -4,6 +4,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Text;
+using ClosedXML.Excel;
 using Microsoft.Data.SqlClient;
 using Microsoft.VisualBasic.FileIO;
 
@@ -18,7 +19,15 @@ namespace HotelReservation
         public List<string> SkippedLines { get; } = new List<string>();
     }
 
-    // .csv ve .txt dosyalarını okuma ve yazma işlemleri.
+    // Dosyadan okunan bir satır.
+    // Satır bozuksa ve okunamadıysa Fields null olur.
+    internal class FileRow
+    {
+        public long LineNumber { get; set; }
+        public string[]? Fields { get; set; }
+    }
+
+    // .csv, .txt ve .xlsx dosyalarını okuma ve yazma işlemleri.
     internal static class CustomerFileService
     {
         // Dosyadaki müşterileri okur ve Customers tablosuna kaydeder.
@@ -27,21 +36,13 @@ namespace HotelReservation
         public static ImportResult Import(string path)
         {
             ImportResult result = new ImportResult();
-            string text = ReadText(path);
 
-            // Sütun ayırıcısını ilk satıra bakarak bul.
-            string headerLine = text.Split('\n')[0];
-            string separator = FindSeparator(headerLine);
+            // Dosya türü ne olursa olsun satırlar aynı biçimde gelir.
+            List<FileRow> rows = IsExcel(path) ? ReadExcel(path) : ReadText(path);
 
-            // TextFieldParser, tırnak içindeki ayırıcıları doğru okur.
-            // Örnek: "Yılmaz, Ayşe" tek bir değerdir.
-            using TextFieldParser parser =
-                new TextFieldParser(new StringReader(text));
-            parser.TextFieldType = FieldType.Delimited;
-            parser.SetDelimiters(separator);
-            parser.HasFieldsEnclosedInQuotes = true;
-
-            string[] headers = parser.ReadFields() ?? Array.Empty<string>();
+            string[] headers = rows.Count > 0
+                ? rows[0].Fields ?? Array.Empty<string>()
+                : Array.Empty<string>();
 
             // Sütunların sırası önemli değil, adlarına göre buluyoruz.
             int firstName = FindColumn(headers, "FirstName");
@@ -61,22 +62,18 @@ namespace HotelReservation
 
             using SqlConnection connection = Db.Open();
 
-            while (!parser.EndOfData)
+            // İlk satır başlık olduğu için atlanır.
+            foreach (FileRow row in rows.Skip(1))
             {
-                long lineNumber = parser.LineNumber;
-                string[] fields;
-
-                try
-                {
-                    fields = parser.ReadFields() ?? Array.Empty<string>();
-                }
-                catch (MalformedLineException)
+                if (row.Fields == null)
                 {
                     result.SkippedLines.Add(
-                        "Line " + lineNumber + ": The line could not be read."
+                        "Line " + row.LineNumber + ": The line could not be read."
                     );
                     continue;
                 }
+
+                string[] fields = row.Fields;
 
                 // Excel bazen dosyanın sonuna ";;;;;" gibi boş satırlar ekler.
                 if (fields.All(string.IsNullOrWhiteSpace))
@@ -111,7 +108,7 @@ namespace HotelReservation
                 }
                 else
                 {
-                    result.SkippedLines.Add("Line " + lineNumber + ": " + message);
+                    result.SkippedLines.Add("Line " + row.LineNumber + ": " + message);
                 }
             }
 
@@ -123,6 +120,12 @@ namespace HotelReservation
         // Türkçe Excel .csv dosyalarında noktalı virgül bekler.
         public static void Export(DataTable table, string path)
         {
+            if (IsExcel(path))
+            {
+                WriteExcel(table, path);
+                return;
+            }
+
             bool isText = Path.GetExtension(path).ToLowerInvariant() == ".txt";
             string separator = isText ? "\t" : ";";
 
@@ -147,9 +150,95 @@ namespace HotelReservation
             File.WriteAllText(path, builder.ToString(), new UTF8Encoding(true));
         }
 
+        private static bool IsExcel(string path)
+        {
+            return Path.GetExtension(path).ToLowerInvariant() == ".xlsx";
+        }
+
+        // .csv ve .txt dosyasının satırlarını okur.
+        private static List<FileRow> ReadText(string path)
+        {
+            List<FileRow> rows = new List<FileRow>();
+            string text = DecodeText(path);
+
+            // Sütun ayırıcısını ilk satıra bakarak bul.
+            string separator = FindSeparator(text.Split('\n')[0]);
+
+            // TextFieldParser, tırnak içindeki ayırıcıları doğru okur.
+            // Örnek: "Yılmaz, Ayşe" tek bir değerdir.
+            using TextFieldParser parser =
+                new TextFieldParser(new StringReader(text));
+            parser.TextFieldType = FieldType.Delimited;
+            parser.SetDelimiters(separator);
+            parser.HasFieldsEnclosedInQuotes = true;
+
+            while (!parser.EndOfData)
+            {
+                FileRow row = new FileRow();
+                row.LineNumber = parser.LineNumber;
+
+                try
+                {
+                    row.Fields = parser.ReadFields();
+                }
+                catch (MalformedLineException)
+                {
+                    // Bozuk satır: Fields null kalır, diğer satırlara devam et.
+                }
+
+                rows.Add(row);
+            }
+
+            return rows;
+        }
+
+        // .xlsx dosyasının ilk sayfasındaki satırları okur.
+        private static List<FileRow> ReadExcel(string path)
+        {
+            List<FileRow> rows = new List<FileRow>();
+
+            // Dosya Excel'de açık olsa bile okunabilsin.
+            using FileStream stream = new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite
+            );
+            using XLWorkbook workbook = new XLWorkbook(stream);
+
+            IXLWorksheet sheet = workbook.Worksheet(1);
+            int lastColumn = sheet.LastColumnUsed()?.ColumnNumber() ?? 0;
+
+            foreach (IXLRow excelRow in sheet.RowsUsed())
+            {
+                FileRow row = new FileRow();
+                row.LineNumber = excelRow.RowNumber();
+
+                // Hücrenin görünen halini değil asıl değerini alıyoruz.
+                // Böylece 1E+10 gibi görünen kimlik numarası doğru okunur.
+                row.Fields = Enumerable.Range(1, lastColumn)
+                    .Select(column => excelRow.Cell(column).GetString())
+                    .ToArray();
+
+                rows.Add(row);
+            }
+
+            return rows;
+        }
+
+        // Tabloyu .xlsx dosyasına yazar.
+        private static void WriteExcel(DataTable table, string path)
+        {
+            using XLWorkbook workbook = new XLWorkbook();
+
+            // Tabloyu başlıklarıyla birlikte yeni bir sayfaya ekler.
+            // Metinler metin olarak yazılır, kimlik numaraları bozulmaz.
+            IXLWorksheet sheet = workbook.Worksheets.Add(table, "Data");
+            sheet.Columns().AdjustToContents();
+
+            workbook.SaveAs(path);
+        }
+
         // Dosyayı önce UTF-8 olarak okumayı dener.
         // Olmazsa Excel'in Türkçe Windows'ta kullandığı 1254 ile okur.
-        private static string ReadText(string path)
+        private static string DecodeText(string path)
         {
             byte[] bytes = File.ReadAllBytes(path);
 

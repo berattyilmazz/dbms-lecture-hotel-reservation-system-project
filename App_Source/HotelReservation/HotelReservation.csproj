@@ -20,6 +20,9 @@
   <ItemGroup>
     <!-- C# uygulamasının SQL Server'a bağlanmasını sağlar. -->
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+
+    <!-- Excel (.xlsx) dosyalarını okumak ve yazmak için kullanılır. -->
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
   </ItemGroup>
 
 </Project>
