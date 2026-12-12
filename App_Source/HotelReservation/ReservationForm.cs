@@ -112,6 +112,15 @@ namespace HotelReservation
             btnCancel.Enabled = UserSession.CanUpdate;
             btnCancel.Click += Cancel_Click;
 
+            // Rezervasyonu arşive taşır ve siler.
+            Button btnDelete = new Button();
+            btnDelete.Text = "Delete Reservation";
+            btnDelete.Location = new Point(770, 365);
+            btnDelete.Width = 180;
+            btnDelete.Height = 35;
+            btnDelete.Enabled = UserSession.CanDelete;
+            btnDelete.Click += Delete_Click;
+
             // ---------- Ödeme bölümü ----------
             Label lblPayments = new Label();
             lblPayments.Text = "Payments of selected reservation:";
@@ -178,6 +187,7 @@ namespace HotelReservation
             Controls.Add(btnCheckIn);
             Controls.Add(btnCheckOut);
             Controls.Add(btnCancel);
+            Controls.Add(btnDelete);
 
             Controls.Add(lblPayments);
             Controls.Add(gridPayments);
@@ -506,6 +516,63 @@ namespace HotelReservation
             }
 
             ChangeStatus(Convert.ToInt32(row["ReservationId"]), "Cancelled");
+        }
+
+        // Seçili rezervasyonu arşive taşır ve siler.
+        private void Delete_Click(object? sender, EventArgs e)
+        {
+            if (!UserSession.CanDelete)
+            {
+                MessageBox.Show(
+                    "You do not have permission to delete reservations."
+                );
+                return;
+            }
+
+            if (gridReservations.CurrentRow?.DataBoundItem is not DataRowView row)
+            {
+                MessageBox.Show("Please select a reservation.");
+                return;
+            }
+
+            DialogResult answer = MessageBox.Show(
+                "Delete reservation " + row["ReservationId"] + "?\n" +
+                "It will be archived. Its payments will also be deleted.",
+                "Delete Reservation",
+                MessageBoxButtons.YesNo
+            );
+
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                using SqlConnection connection = Db.Open();
+
+                // Arşivleme ve silme sp_DeleteReservation içinde yapılıyor.
+                using SqlCommand command =
+                    new SqlCommand("sp_DeleteReservation", connection);
+                command.CommandType = CommandType.StoredProcedure;
+                command.Parameters.AddWithValue(
+                    "@ReservationId", Convert.ToInt32(row["ReservationId"])
+                );
+                command.Parameters.AddWithValue("@DeletedBy", UserSession.UserName);
+                command.ExecuteNonQuery();
+
+                MessageBox.Show("Reservation deleted and archived.");
+                LoadReservations();
+            }
+            catch (SqlException ex)
+            {
+                // Stored procedure'den gelen mesajı göster.
+                MessageBox.Show(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not delete reservation:\n" + ex.Message);
+            }
         }
 
         // Rezervasyonun durumunu değiştirir.
