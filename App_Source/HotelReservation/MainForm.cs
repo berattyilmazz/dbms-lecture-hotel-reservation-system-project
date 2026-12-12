@@ -10,7 +10,7 @@ namespace HotelReservation
         public MainForm()
         {
             Text = "Hotel Reservation System - Main Menu";
-            Size = new Size(500, 300);
+            Size = new Size(500, 340);
             StartPosition = FormStartPosition.CenterScreen;
 
             // Giriş yapan kullanıcının adını gösterir.
@@ -72,6 +72,24 @@ namespace HotelReservation
             btnReservations.Enabled = UserSession.CanRead;
             btnReservations.Click += ReservationsButton_Click;
 
+            // Müşteri yönetimi ekranı.
+            Button btnCustomers = new Button();
+            btnCustomers.Text = "Customers";
+            btnCustomers.Location = new Point(30, 240);
+            btnCustomers.Width = 180;
+            btnCustomers.Height = 35;
+            btnCustomers.Enabled = UserSession.CanRead;
+            btnCustomers.Click += CustomersButton_Click;
+
+            // Silinen kayıtlar ekranı.
+            Button btnDeletedRecords = new Button();
+            btnDeletedRecords.Text = "Deleted Records";
+            btnDeletedRecords.Location = new Point(230, 240);
+            btnDeletedRecords.Width = 180;
+            btnDeletedRecords.Height = 35;
+            btnDeletedRecords.Enabled = UserSession.CanRead;
+            btnDeletedRecords.Click += DeletedRecordsButton_Click;
+
             Controls.Add(lblWelcome);
             Controls.Add(lblPermissions);
             Controls.Add(btnUsers);
@@ -79,6 +97,22 @@ namespace HotelReservation
             Controls.Add(btnLogout);
             Controls.Add(btnRooms);
             Controls.Add(btnReservations);
+            Controls.Add(btnCustomers);
+            Controls.Add(btnDeletedRecords);
+        }
+
+        // Müşteri yönetimi ekranını açar.
+        private void CustomersButton_Click(object? sender, EventArgs e)
+        {
+            using CustomerForm customerForm = new CustomerForm();
+            customerForm.ShowDialog(this);
+        }
+
+        // Silinen kayıtlar ekranını açar.
+        private void DeletedRecordsButton_Click(object? sender, EventArgs e)
+        {
+            using DeletedRecordsForm deletedForm = new DeletedRecordsForm();
+            deletedForm.ShowDialog(this);
         }
 
         // Oda yönetimi ekranını açar.
