@@ -8,71 +8,26 @@ namespace HotelReservation
 {
     // Silinen rezervasyon ve müşteri kayıtlarını listeleyen ekran.
     // Arşiv sadece okunur, buradan değişiklik yapılamaz.
-    internal class DeletedRecordsForm : Form
+    internal class DeletedRecordsForm : DeskForm
     {
         private DataGridView gridReservations;
         private DataGridView gridCustomers;
 
         public DeletedRecordsForm()
         {
-            Text = "Deleted Records";
-            Size = new Size(1000, 600);
-            StartPosition = FormStartPosition.CenterParent;
-
-            Label lblReservations = new Label();
-            lblReservations.Text = "Deleted reservations:";
-            lblReservations.Location = new Point(25, 20);
-            lblReservations.AutoSize = true;
-
-            gridReservations = CreateGrid();
-            gridReservations.Location = new Point(25, 45);
-            gridReservations.Size = new Size(935, 210);
-
-            Label lblCustomers = new Label();
-            lblCustomers.Text = "Deleted customers:";
-            lblCustomers.Location = new Point(25, 270);
-            lblCustomers.AutoSize = true;
-
-            gridCustomers = CreateGrid();
-            gridCustomers.Location = new Point(25, 295);
-            gridCustomers.Size = new Size(935, 210);
-
-            Button btnRefresh = new Button();
-            btnRefresh.Text = "Refresh";
-            btnRefresh.Location = new Point(25, 515);
-            btnRefresh.Width = 110;
-            btnRefresh.Height = 35;
-            btnRefresh.Enabled = UserSession.CanRead;
-            btnRefresh.Click += (sender, e) => LoadRecords();
-
-            Controls.Add(lblReservations);
-            Controls.Add(gridReservations);
-            Controls.Add(lblCustomers);
-            Controls.Add(gridCustomers);
-            Controls.Add(btnRefresh);
-
-            // Ekran açıldığında arşivi getir.
-            Shown += (sender, e) => LoadRecords();
+            Tabs("Reservations","Customers");
+            gridReservations=Table("Deleted reservations",0);
+            gridCustomers=Table("Deleted customers",1);
+            Actions(ActionButton("Refresh",(_,_)=>LoadRecords(),UserSession.CanRead,true));
+            Finish("Deleted records",1160,640);
+            Shown+=(_,_)=>LoadRecords();
         }
 
-        // İki tablo da aynı ayarları kullanıyor.
-        private static DataGridView CreateGrid()
-        {
-            DataGridView grid = new DataGridView();
-            grid.ReadOnly = true;
-            grid.AllowUserToAddRows = false;
-            grid.MultiSelect = false;
-            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            return grid;
-        }
-
-        // Arşivdeki kayıtları, son silinen en üstte olacak şekilde getirir.
         private void LoadRecords()
         {
             if (!UserSession.CanRead)
             {
-                MessageBox.Show("You do not have permission to view deleted records.");
+                HotelNotice.Warning(this, "You do not have permission to view deleted records.");
                 return;
             }
 
@@ -113,7 +68,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load deleted records:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load deleted records:\n" + ex.Message);
             }
         }
 
@@ -129,3 +84,6 @@ namespace HotelReservation
         }
     }
 }
+
+
+

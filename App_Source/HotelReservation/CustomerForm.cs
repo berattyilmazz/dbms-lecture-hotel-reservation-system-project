@@ -9,7 +9,7 @@ namespace HotelReservation
 {
     // Müşterilerin eklendiği, güncellendiği, silindiği ve listelendiği ekran.
     // Dosyadan içe aktarma ve dosyaya dışa aktarma da buradan yapılır.
-    internal class CustomerForm : Form
+    internal class CustomerForm : DeskForm
     {
         private TextBox txtFirstName;
         private TextBox txtLastName;
@@ -25,117 +25,39 @@ namespace HotelReservation
 
         public CustomerForm()
         {
-            Text = "Customer Management";
-            Size = new Size(900, 640);
-            StartPosition = FormStartPosition.CenterParent;
-
-            // Müşteri bilgileri.
-            txtFirstName = AddInput("First Name:", 25, 25, 100);
-            txtLastName = AddInput("Last Name:", 310, 25, 100);
-            txtPhone = AddInput("Phone:", 595, 25, 30);
-            txtNationalId = AddInput("National ID:", 25, 65, 11);
-            txtPassportNo = AddInput("Passport No:", 310, 65, 30);
-            txtEmail = AddInput("Email:", 595, 65, 254);
-
-            // Butonlar kullanıcının yetkisine göre açılır.
-            Button btnAdd = AddButton("Add", 25, 105, UserSession.CanInsert);
-            btnAdd.Click += Add_Click;
-
-            Button btnUpdate = AddButton("Update", 145, 105, UserSession.CanUpdate);
-            btnUpdate.Click += Update_Click;
-
-            Button btnDelete = AddButton("Delete", 265, 105, UserSession.CanDelete);
-            btnDelete.Click += Delete_Click;
-
-            Button btnClear = AddButton("Clear", 385, 105, true);
-            btnClear.Click += (sender, e) => ClearInputs();
-
-            // Arama.
-            txtSearch = AddInput("Search:", 25, 160, 100);
-
-            Button btnSearch = AddButton("Search", 310, 153, UserSession.CanRead);
-            btnSearch.Click += (sender, e) => LoadCustomers();
-
-            // Arama kutusunda Enter'a basınca da ara.
-            txtSearch.KeyDown += (sender, e) =>
-            {
-                if (e.KeyCode == Keys.Enter)
-                {
-                    e.SuppressKeyPress = true;
-                    LoadCustomers();
-                }
+            txtFirstName = Input(100);
+            txtLastName = Input(100);
+            txtPhone = Input(30);
+            txtNationalId = Input(11);
+            txtPassportNo = Input(30);
+            txtEmail = Input(254);
+            txtSearch = Input(100);
+            txtSearch.PlaceholderText = "Name, national ID or passport";
+            txtSearch.KeyDown += (_,e) => {
+                if(e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; LoadCustomers(); }
             };
-
-            // Müşterilerin listeleneceği tablo.
-            gridCustomers = new DataGridView();
-            gridCustomers.Location = new Point(25, 200);
-            gridCustomers.Size = new Size(835, 335);
-            gridCustomers.ReadOnly = true;
-            gridCustomers.AllowUserToAddRows = false;
-            gridCustomers.MultiSelect = false;
-            gridCustomers.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            gridCustomers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            gridCustomers.SelectionChanged += CustomerSelection_Changed;
-            Controls.Add(gridCustomers);
-
-            // Dosya işlemleri.
-            Button btnImport =
-                AddButton("Import Customers", 25, 550, UserSession.CanInsert);
-            btnImport.Width = 170;
-            btnImport.Click += Import_Click;
-
-            Button btnExportCustomers =
-                AddButton("Export Customers", 205, 550, UserSession.CanRead);
-            btnExportCustomers.Width = 170;
-            btnExportCustomers.Click += ExportCustomers_Click;
-
-            Button btnExportReservations =
-                AddButton("Export Reservations", 385, 550, UserSession.CanRead);
-            btnExportReservations.Width = 170;
-            btnExportReservations.Click += ExportReservations_Click;
-
-            // Ekran açıldığında müşterileri getir.
-            Shown += (sender, e) => LoadCustomers();
+            Fields(3, Field("First name",txtFirstName), Field("Last name",txtLastName), Field("Phone",txtPhone),
+                Field("National ID",txtNationalId), Field("Passport number",txtPassportNo), Field("Email",txtEmail));
+            Actions(ActionButton("Add customer",Add_Click,UserSession.CanInsert,true),
+                ActionButton("Update",Update_Click,UserSession.CanUpdate),
+                ActionButton("Delete",Delete_Click,UserSession.CanDelete,danger:true),
+                ActionButton("Clear",(_,_)=>ClearInputs()));
+            Group(-1,2,152,66,false,Field("Search customers",txtSearch),
+                AlignedButton(ActionButton("Search",(_,_)=>LoadCustomers(),UserSession.CanRead,true)));
+            gridCustomers=Table("Customer directory",empty:"No matching customers.");
+            gridCustomers.SelectionChanged+=CustomerSelection_Changed;
+            Actions(ActionButton("Import customers",Import_Click,UserSession.CanInsert),
+                ActionButton("Export customers",ExportCustomers_Click,UserSession.CanRead),
+                ActionButton("Export reservations",ExportReservations_Click,UserSession.CanRead));
+            Finish("Customers",1080,740);
+            Shown+=(_,_)=>LoadCustomers();
         }
 
-        // Bir etiket ve yanına bir giriş kutusu ekler.
-        private TextBox AddInput(string labelText, int x, int y, int maxLength)
-        {
-            Label label = new Label();
-            label.Text = labelText;
-            label.Location = new Point(x, y);
-            label.AutoSize = true;
-
-            TextBox textBox = new TextBox();
-            textBox.Location = new Point(x + 90, y - 3);
-            textBox.Width = 175;
-            textBox.MaxLength = maxLength;
-
-            Controls.Add(label);
-            Controls.Add(textBox);
-            return textBox;
-        }
-
-        // Ekrana bir buton ekler.
-        private Button AddButton(string text, int x, int y, bool enabled)
-        {
-            Button button = new Button();
-            button.Text = text;
-            button.Location = new Point(x, y);
-            button.Width = 110;
-            button.Height = 35;
-            button.Enabled = enabled;
-
-            Controls.Add(button);
-            return button;
-        }
-
-        // Müşteri listesini getirir. Arama kutusu doluysa filtreler.
         private void LoadCustomers()
         {
             if (!UserSession.CanRead)
             {
-                MessageBox.Show("You do not have permission to view customers.");
+                HotelNotice.Warning(this, "You do not have permission to view customers.");
                 return;
             }
 
@@ -149,7 +71,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load customers:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load customers:\n" + ex.Message);
             }
         }
 
@@ -212,7 +134,7 @@ namespace HotelReservation
         {
             if (txtFirstName.Text.Trim() == "" || txtLastName.Text.Trim() == "")
             {
-                MessageBox.Show("Please enter the first name and last name.");
+                HotelNotice.Warning(this, "Please enter the first name and last name.");
                 return false;
             }
 
@@ -220,14 +142,14 @@ namespace HotelReservation
 
             if (nationalId == "" && txtPassportNo.Text.Trim() == "")
             {
-                MessageBox.Show("Please enter a national ID or a passport number.");
+                HotelNotice.Warning(this, "Please enter a national ID or a passport number.");
                 return false;
             }
 
             if (nationalId != "" &&
                 (nationalId.Length != 11 || !nationalId.All(char.IsAsciiDigit)))
             {
-                MessageBox.Show("National ID must be 11 digits.");
+                HotelNotice.Warning(this, "National ID must be 11 digits.");
                 return false;
             }
 
@@ -257,7 +179,7 @@ namespace HotelReservation
         {
             if (!UserSession.CanInsert)
             {
-                MessageBox.Show("You do not have permission to add customers.");
+                HotelNotice.Warning(this, "You do not have permission to add customers.");
                 return;
             }
 
@@ -281,18 +203,16 @@ namespace HotelReservation
                 AddCustomerParameters(command);
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Customer added.");
+                HotelNotice.Success(this, "Customer added.");
                 RefreshAfterChange();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
-                MessageBox.Show(
-                    "This national ID or passport number is already registered."
-                );
+                HotelNotice.Warning(this, "This national ID or passport number is already registered.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not add customer:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not add customer:\n" + ex.Message);
             }
         }
 
@@ -301,13 +221,13 @@ namespace HotelReservation
         {
             if (!UserSession.CanUpdate)
             {
-                MessageBox.Show("You do not have permission to update customers.");
+                HotelNotice.Warning(this, "You do not have permission to update customers.");
                 return;
             }
 
             if (selectedCustomerId == 0)
             {
-                MessageBox.Show("Please select a customer.");
+                HotelNotice.Warning(this, "Please select a customer.");
                 return;
             }
 
@@ -339,20 +259,16 @@ namespace HotelReservation
                 // 0 satır değiştiyse müşteri bu arada silinmiş demektir.
                 int changedRows = command.ExecuteNonQuery();
 
-                MessageBox.Show(
-                    changedRows == 0 ? "Customer not found." : "Customer updated."
-                );
+                if (changedRows == 0) HotelNotice.Warning(this, "Customer not found."); else HotelNotice.Success(this, "Customer updated.");
                 RefreshAfterChange();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
-                MessageBox.Show(
-                    "This national ID or passport number is already registered."
-                );
+                HotelNotice.Warning(this, "This national ID or passport number is already registered.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not update customer:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not update customer:\n" + ex.Message);
             }
         }
 
@@ -361,24 +277,20 @@ namespace HotelReservation
         {
             if (!UserSession.CanDelete)
             {
-                MessageBox.Show("You do not have permission to delete customers.");
+                HotelNotice.Warning(this, "You do not have permission to delete customers.");
                 return;
             }
 
             if (selectedCustomerId == 0 ||
                 gridCustomers.SelectedRows[0].DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a customer.");
+                HotelNotice.Warning(this, "Please select a customer.");
                 return;
             }
 
             // Kutular değiştirilmiş olabilir, adı tablodan alıyoruz.
-            DialogResult answer = MessageBox.Show(
-                "Delete " + row["FirstName"] + " " + row["LastName"] + "?\n" +
-                "Past reservations of this customer will also be archived and deleted.",
-                "Delete Customer",
-                MessageBoxButtons.YesNo
-            );
+            DialogResult answer = HotelNotice.Confirm(this, "Delete " + row["FirstName"] + " " + row["LastName"] + "?\n" +
+                "Past reservations of this customer will also be archived and deleted.", "Delete Customer", "Delete");
 
             if (answer != DialogResult.Yes)
             {
@@ -397,17 +309,17 @@ namespace HotelReservation
                 command.Parameters.AddWithValue("@DeletedBy", UserSession.UserName);
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Customer deleted and archived.");
+                HotelNotice.Success(this, "Customer deleted and archived.");
                 RefreshAfterChange();
             }
             catch (SqlException ex)
             {
                 // Stored procedure'den gelen mesajı göster.
-                MessageBox.Show(ex.Message);
+                HotelNotice.Error(this, ex.Message);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not delete customer:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not delete customer:\n" + ex.Message);
             }
         }
 
@@ -416,14 +328,14 @@ namespace HotelReservation
         {
             if (!UserSession.CanInsert)
             {
-                MessageBox.Show("You do not have permission to import customers.");
+                HotelNotice.Warning(this, "You do not have permission to import customers.");
                 return;
             }
 
             using OpenFileDialog dialog = new OpenFileDialog();
-            dialog.Title = "Import Customers";
+            dialog.Title = Ui.T("Import customers");
             dialog.Filter =
-                "Customer files (*.xlsx;*.csv;*.txt)|*.xlsx;*.csv;*.txt";
+                Ui.Turkish ? "Müşteri dosyaları (*.xlsx;*.csv;*.txt)|*.xlsx;*.csv;*.txt" : "Customer files (*.xlsx;*.csv;*.txt)|*.xlsx;*.csv;*.txt";
 
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
@@ -450,11 +362,11 @@ namespace HotelReservation
                     message += "\n...";
                 }
 
-                MessageBox.Show(message, "Import Customers");
+                if (result.SkippedLines.Count > 0) HotelNotice.Warning(this, message); else HotelNotice.Success(this, message);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not import customers:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not import customers:\n" + ex.Message);
             }
 
             // Hata olsa bile o ana kadar eklenen satırlar görünsün.
@@ -507,16 +419,16 @@ namespace HotelReservation
         {
             if (!UserSession.CanRead)
             {
-                MessageBox.Show("You do not have permission to export data.");
+                HotelNotice.Warning(this, "You do not have permission to export data.");
                 return;
             }
 
             using SaveFileDialog dialog = new SaveFileDialog();
-            dialog.Title = "Export " + name;
+            dialog.Title = Ui.T("Export " + name.ToLowerInvariant());
             dialog.Filter =
-                "Excel file (*.xlsx)|*.xlsx|" +
-                "CSV file (*.csv)|*.csv|" +
-                "Text file (*.txt)|*.txt";
+                (Ui.Turkish ? "Excel dosyası (*.xlsx)|*.xlsx|" : "Excel file (*.xlsx)|*.xlsx|") +
+                (Ui.Turkish ? "CSV dosyası (*.csv)|*.csv|" : "CSV file (*.csv)|*.csv|") +
+                (Ui.Turkish ? "Metin dosyası (*.txt)|*.txt" : "Text file (*.txt)|*.txt");
 
             // Uzantıyı, seçilen dosya türüne göre pencere kendisi ekler.
             dialog.FileName = name;
@@ -530,11 +442,11 @@ namespace HotelReservation
             {
                 DataTable table = getTable();
                 CustomerFileService.Export(table, dialog.FileName);
-                MessageBox.Show(table.Rows.Count + " rows exported.");
+                HotelNotice.Success(this, table.Rows.Count + " rows exported.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not export data:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not export data:\n" + ex.Message);
             }
         }
 
@@ -565,3 +477,7 @@ namespace HotelReservation
         }
     }
 }
+
+
+
+

@@ -7,10 +7,10 @@ using Microsoft.Data.SqlClient;
 namespace HotelReservation
 {
     // Odaların eklendiği, güncellendiği, silindiği ve listelendiği ekran.
-    internal class RoomForm : Form
+    internal class RoomForm : DeskForm
     {
         private TextBox txtRoomNumber;
-        private ComboBox cmbRoomType;
+        private DeskChoice cmbRoomType;
         private TextBox txtFloor;
         private TextBox txtPrice;
         private CheckBox chkMaintenance;
@@ -18,123 +18,25 @@ namespace HotelReservation
 
         public RoomForm()
         {
-            Text = "Room Management";
-            Size = new Size(800, 600);
-            StartPosition = FormStartPosition.CenterParent;
-
-            // Oda bilgileri.
-            Label lblRoomNumber = new Label();
-            lblRoomNumber.Text = "Room No:";
-            lblRoomNumber.Location = new Point(25, 25);
-            lblRoomNumber.AutoSize = true;
-
-            txtRoomNumber = new TextBox();
-            txtRoomNumber.Location = new Point(110, 22);
-            txtRoomNumber.Width = 120;
-            txtRoomNumber.MaxLength = 20;
-
-            Label lblRoomType = new Label();
-            lblRoomType.Text = "Room Type:";
-            lblRoomType.Location = new Point(260, 25);
-            lblRoomType.AutoSize = true;
-
-            cmbRoomType = new ComboBox();
-            cmbRoomType.Location = new Point(350, 22);
-            cmbRoomType.Width = 150;
-            cmbRoomType.DropDownStyle = ComboBoxStyle.DropDownList;
+            txtRoomNumber = Input(20);
+            cmbRoomType = Choice();
+            txtFloor = Input();
+            txtPrice = Input();
+            chkMaintenance = Check("Under maintenance");
             cmbRoomType.SelectedIndexChanged += RoomType_Changed;
-
-            Label lblFloor = new Label();
-            lblFloor.Text = "Floor:";
-            lblFloor.Location = new Point(25, 65);
-            lblFloor.AutoSize = true;
-
-            txtFloor = new TextBox();
-            txtFloor.Location = new Point(110, 62);
-            txtFloor.Width = 120;
-
-            Label lblPrice = new Label();
-            lblPrice.Text = "Nightly Price:";
-            lblPrice.Location = new Point(260, 65);
-            lblPrice.AutoSize = true;
-
-            txtPrice = new TextBox();
-            txtPrice.Location = new Point(350, 62);
-            txtPrice.Width = 150;
-
-            // Oda bakımdaysa rezervasyona kapatılır.
-            chkMaintenance = new CheckBox();
-            chkMaintenance.Text = "Under maintenance";
-            chkMaintenance.Location = new Point(530, 62);
-            chkMaintenance.AutoSize = true;
-
-            // Butonlar kullanıcının yetkisine göre açılır.
-            Button btnAdd = new Button();
-            btnAdd.Text = "Add";
-            btnAdd.Location = new Point(25, 105);
-            btnAdd.Width = 110;
-            btnAdd.Height = 35;
-            btnAdd.Enabled = UserSession.CanInsert;
-            btnAdd.Click += Add_Click;
-
-            Button btnUpdate = new Button();
-            btnUpdate.Text = "Update";
-            btnUpdate.Location = new Point(145, 105);
-            btnUpdate.Width = 110;
-            btnUpdate.Height = 35;
-            btnUpdate.Enabled = UserSession.CanUpdate;
-            btnUpdate.Click += Update_Click;
-
-            Button btnDelete = new Button();
-            btnDelete.Text = "Delete";
-            btnDelete.Location = new Point(265, 105);
-            btnDelete.Width = 110;
-            btnDelete.Height = 35;
-            btnDelete.Enabled = UserSession.CanDelete;
-            btnDelete.Click += Delete_Click;
-
-            Button btnClear = new Button();
-            btnClear.Text = "Clear";
-            btnClear.Location = new Point(385, 105);
-            btnClear.Width = 110;
-            btnClear.Height = 35;
-            btnClear.Click += (sender, e) => ClearInputs();
-
-            // Odaların listeleneceği tablo.
-            gridRooms = new DataGridView();
-            gridRooms.Location = new Point(25, 160);
-            gridRooms.Size = new Size(735, 380);
-            gridRooms.ReadOnly = true;
-            gridRooms.AllowUserToAddRows = false;
-            gridRooms.MultiSelect = false;
-            gridRooms.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            gridRooms.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            gridRooms.SelectionChanged += RoomSelection_Changed;
-
-            Controls.Add(lblRoomNumber);
-            Controls.Add(txtRoomNumber);
-            Controls.Add(lblRoomType);
-            Controls.Add(cmbRoomType);
-            Controls.Add(lblFloor);
-            Controls.Add(txtFloor);
-            Controls.Add(lblPrice);
-            Controls.Add(txtPrice);
-            Controls.Add(chkMaintenance);
-            Controls.Add(btnAdd);
-            Controls.Add(btnUpdate);
-            Controls.Add(btnDelete);
-            Controls.Add(btnClear);
-            Controls.Add(gridRooms);
-
-            // Ekran açıldığında oda tiplerini ve odaları getir.
-            Shown += (sender, e) =>
-            {
-                LoadRoomTypes();
-                LoadRooms();
-            };
+            Fields(4, Field("Room number", txtRoomNumber), Field("Room type", cmbRoomType),
+                Field("Floor", txtFloor), Field("Nightly rate", txtPrice));
+            Row(chkMaintenance, 26);
+            Actions(ActionButton("Add room", Add_Click, UserSession.CanInsert, true),
+                ActionButton("Update", Update_Click, UserSession.CanUpdate),
+                ActionButton("Delete", Delete_Click, UserSession.CanDelete, danger:true),
+                ActionButton("Clear", (_,_) => ClearInputs()));
+            gridRooms = Table("Room directory", empty:"No rooms to display.");
+            gridRooms.CurrentCellChanged += RoomSelection_Changed;
+            Finish("Rooms", 960, 630);
+            Shown += (_,_) => { if (UserSession.CanRead) { LoadRoomTypes(); LoadRooms(); } };
         }
 
-        // Oda tiplerini açılır listeye doldurur.
         private void LoadRoomTypes()
         {
             try
@@ -159,7 +61,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load room types:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load room types:\n" + ex.Message);
             }
         }
 
@@ -168,7 +70,7 @@ namespace HotelReservation
         {
             if (!UserSession.CanRead)
             {
-                MessageBox.Show("You do not have permission to view rooms.");
+                HotelNotice.Warning(this, "You do not have permission to view rooms.");
                 return;
             }
 
@@ -202,7 +104,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load rooms:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load rooms:\n" + ex.Message);
             }
         }
 
@@ -246,13 +148,13 @@ namespace HotelReservation
 
             if (roomNumber == "")
             {
-                MessageBox.Show("Please enter a room number.");
+                HotelNotice.Warning(this, "Please enter a room number.");
                 return false;
             }
 
             if (cmbRoomType.SelectedValue == null)
             {
-                MessageBox.Show("Please select a room type.");
+                HotelNotice.Warning(this, "Please select a room type.");
                 return false;
             }
 
@@ -261,7 +163,7 @@ namespace HotelReservation
             {
                 if (!int.TryParse(txtFloor.Text.Trim(), out int floorNumber))
                 {
-                    MessageBox.Show("Floor must be a number.");
+                    HotelNotice.Warning(this, "Floor must be a number.");
                     return false;
                 }
 
@@ -270,7 +172,7 @@ namespace HotelReservation
 
             if (!decimal.TryParse(txtPrice.Text.Trim(), out price) || price < 0)
             {
-                MessageBox.Show("Please enter a valid price.");
+                HotelNotice.Warning(this, "Please enter a valid price.");
                 return false;
             }
 
@@ -282,7 +184,7 @@ namespace HotelReservation
         {
             if (!UserSession.CanInsert)
             {
-                MessageBox.Show("You do not have permission to add rooms.");
+                HotelNotice.Warning(this, "You do not have permission to add rooms.");
                 return;
             }
 
@@ -313,17 +215,17 @@ namespace HotelReservation
 
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Room added.");
+                HotelNotice.Success(this, "Room added.");
                 ClearInputs();
                 LoadRooms();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
-                MessageBox.Show("This room number is already in use.");
+                HotelNotice.Warning(this, "This room number is already in use.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not add room:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not add room:\n" + ex.Message);
             }
         }
 
@@ -332,13 +234,13 @@ namespace HotelReservation
         {
             if (!UserSession.CanUpdate)
             {
-                MessageBox.Show("You do not have permission to update rooms.");
+                HotelNotice.Warning(this, "You do not have permission to update rooms.");
                 return;
             }
 
             if (gridRooms.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a room.");
+                HotelNotice.Warning(this, "Please select a room.");
                 return;
             }
 
@@ -354,10 +256,8 @@ namespace HotelReservation
 
             if (inUse && chkMaintenance.Checked)
             {
-                MessageBox.Show(
-                    "This room is reserved or occupied. " +
-                    "It cannot be set to maintenance now."
-                );
+                HotelNotice.Warning(this, "This room is reserved or occupied. " +
+                    "It cannot be set to maintenance now.");
                 return;
             }
 
@@ -391,16 +291,16 @@ namespace HotelReservation
 
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Room updated.");
+                HotelNotice.Success(this, "Room updated.");
                 LoadRooms();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
-                MessageBox.Show("This room number is already in use.");
+                HotelNotice.Warning(this, "This room number is already in use.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not update room:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not update room:\n" + ex.Message);
             }
         }
 
@@ -409,21 +309,17 @@ namespace HotelReservation
         {
             if (!UserSession.CanDelete)
             {
-                MessageBox.Show("You do not have permission to delete rooms.");
+                HotelNotice.Warning(this, "You do not have permission to delete rooms.");
                 return;
             }
 
             if (gridRooms.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a room.");
+                HotelNotice.Warning(this, "Please select a room.");
                 return;
             }
 
-            DialogResult answer = MessageBox.Show(
-                "Delete room " + row["RoomNumber"] + "?",
-                "Delete Room",
-                MessageBoxButtons.YesNo
-            );
+            DialogResult answer = HotelNotice.Confirm(this, "Delete room " + row["RoomNumber"] + "?", "Delete Room", "Delete");
 
             if (answer != DialogResult.Yes)
             {
@@ -443,28 +339,32 @@ namespace HotelReservation
 
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Room deleted.");
+                HotelNotice.Success(this, "Room deleted.");
                 ClearInputs();
                 LoadRooms();
             }
             catch (SqlException ex)
             {
                 // Trigger'dan gelen mesajı kullanıcıya göster.
-                MessageBox.Show(ex.Message);
+                HotelNotice.Error(this, ex.Message);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not delete room:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not delete room:\n" + ex.Message);
             }
         }
 
         // Giriş kutularını temizler.
         private void ClearInputs()
         {
-            txtRoomNumber.Clear();
+            gridRooms.CurrentCell=null; gridRooms.ClearSelection(); txtRoomNumber.Clear();
             txtFloor.Clear();
             txtPrice.Clear();
             chkMaintenance.Checked = false;
         }
     }
 }
+
+
+
+

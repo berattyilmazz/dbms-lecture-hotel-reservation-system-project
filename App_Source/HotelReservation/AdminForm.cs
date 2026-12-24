@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 namespace HotelReservation
 {
     // Admin kullanıcısının hesapları ve yetkileri yönettiği ekran.
-    internal class AdminForm : Form
+    internal class AdminForm : DeskForm
     {
         private TextBox txtUserName;
         private TextBox txtPassword;
@@ -20,107 +20,33 @@ namespace HotelReservation
 
         public AdminForm()
         {
-            // Bu ekran yalnızca Admin tarafından açılabilir.
-            if (!UserSession.IsAdmin)
-            {
-                throw new InvalidOperationException(
-                    "Only Admin can manage users."
-                );
-            }
-
-            Text = "User Management";
-            Size = new Size(800, 600);
-            StartPosition = FormStartPosition.CenterParent;
-
-            // Yeni kullanıcı bilgileri.
-            Label lblUserName = new Label();
-            lblUserName.Text = "Username:";
-            lblUserName.Location = new Point(25, 25);
-            lblUserName.AutoSize = true;
-
-            txtUserName = new TextBox();
-            txtUserName.Location = new Point(110, 22);
-            txtUserName.Width = 180;
-            txtUserName.MaxLength = 100;
-
-            Label lblPassword = new Label();
-            lblPassword.Text = "Password:";
-            lblPassword.Location = new Point(310, 25);
-            lblPassword.AutoSize = true;
-
-            txtPassword = new TextBox();
-            txtPassword.Location = new Point(390, 22);
-            txtPassword.Width = 180;
-            txtPassword.MaxLength = 128;
-            txtPassword.UseSystemPasswordChar = true;
-
-            Button btnAdd = new Button();
-            btnAdd.Text = "Add User";
-            btnAdd.Location = new Point(590, 20);
-            btnAdd.Width = 130;
-            btnAdd.Height = 35;
-            btnAdd.Click += AddUser_Click;
-
-            // Seçilen kullanıcının yetkileri.
-            chkRead = new CheckBox();
-            chkRead.Text = "Read";
-            chkRead.Location = new Point(25, 75);
-
-            chkInsert = new CheckBox();
-            chkInsert.Text = "Insert";
-            chkInsert.Location = new Point(130, 75);
-
-            chkUpdate = new CheckBox();
-            chkUpdate.Text = "Update";
-            chkUpdate.Location = new Point(235, 75);
-
-            chkDelete = new CheckBox();
-            chkDelete.Text = "Delete";
-            chkDelete.Location = new Point(340, 75);
-
-            Button btnSave = new Button();
-            btnSave.Text = "Save Permissions";
-            btnSave.Location = new Point(475, 70);
-            btnSave.Width = 150;
-            btnSave.Height = 35;
-            btnSave.Click += SavePermissions_Click;
-
-            // Kullanıcıların listeleneceği tablo.
-            gridUsers = new DataGridView();
-            gridUsers.Location = new Point(25, 120);
-            gridUsers.Size = new Size(720, 380);
-            gridUsers.ReadOnly = true;
-            gridUsers.AllowUserToAddRows = false;
-            gridUsers.MultiSelect = false;
-            gridUsers.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            gridUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            gridUsers.SelectionChanged += UserSelection_Changed;
-
-            Controls.Add(lblUserName);
-            Controls.Add(txtUserName);
-            Controls.Add(lblPassword);
-            Controls.Add(txtPassword);
-            Controls.Add(btnAdd);
-
-            Controls.Add(chkRead);
-            Controls.Add(chkInsert);
-            Controls.Add(chkUpdate);
-            Controls.Add(chkDelete);
-            Controls.Add(btnSave);
-            Controls.Add(gridUsers);
-
-            // Ekran açıldığında kullanıcıları listele.
-            Shown += (sender, e) => LoadUsers();
+            if (!UserSession.IsAdmin) throw new InvalidOperationException("Only Admin can manage users.");
+            txtUserName=Input(100);
+            txtPassword=Input(128);
+            txtPassword.UseSystemPasswordChar=true;
+            txtPassword.PlaceholderText="At least 10 characters";
+            Group(-1,3,185,66,false,Field("New username",txtUserName),Field("Password",txtPassword),
+                AlignedButton(ActionButton("Add user",AddUser_Click,primary:true)));
+            gridUsers=Table("User accounts");
+            chkRead=Check("Read");
+            chkInsert=Check("Insert");
+            chkUpdate=Check("Update");
+            chkDelete=Check("Delete");
+            gridUsers.CurrentCellChanged+=UserSelection_Changed;
+            Row(Caption("Permissions for the selected account",13,true),32);
+            Group(-1,4,100,28,false,chkRead,chkInsert,chkUpdate,chkDelete);
+            Actions(ActionButton("Save permissions",SavePermissions_Click,primary:true));
+            Finish("User management",960,650);
+            Shown+=(_,_)=>LoadUsers();
         }
 
-        // Kullanıcı listesini veritabanından getirir.
         private void LoadUsers()
         {
             try
             {
                 if (!UserSession.IsAdmin)
                 {
-                    MessageBox.Show("Only Admin can manage users.");
+                    HotelNotice.Warning(this, "Only Admin can manage users.");
                     return;
                 }
 
@@ -149,7 +75,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load users:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load users:\n" + ex.Message);
             }
         }
 
@@ -158,7 +84,7 @@ namespace HotelReservation
         {
             if (!UserSession.IsAdmin)
             {
-                MessageBox.Show("Only Admin can manage users.");
+                HotelNotice.Warning(this, "Only Admin can manage users.");
                 return;
             }
 
@@ -167,15 +93,13 @@ namespace HotelReservation
 
             if (userName == "")
             {
-                MessageBox.Show("Please enter a username.");
+                HotelNotice.Warning(this, "Please enter a username.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(password) || password.Length < 10)
             {
-                MessageBox.Show(
-                    "Password must be at least 10 characters long."
-                );
+                HotelNotice.Warning(this, "Password must be at least 10 characters long.");
                 return;
             }
 
@@ -221,19 +145,17 @@ namespace HotelReservation
                 txtUserName.Clear();
                 txtPassword.Clear();
 
-                MessageBox.Show(
-                    "User created. Select the user to set permissions."
-                );
+                HotelNotice.Warning(this, "User created. Select the user to set permissions.");
 
                 LoadUsers();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
-                MessageBox.Show("This username is already in use.");
+                HotelNotice.Warning(this, "This username is already in use.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not create user:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not create user:\n" + ex.Message);
             }
         }
 
@@ -256,13 +178,13 @@ namespace HotelReservation
         {
             if (!UserSession.IsAdmin)
             {
-                MessageBox.Show("Only Admin can manage users.");
+                HotelNotice.Warning(this, "Only Admin can manage users.");
                 return;
             }
 
             if (gridUsers.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a user.");
+                HotelNotice.Warning(this, "Please select a user.");
                 return;
             }
 
@@ -271,7 +193,7 @@ namespace HotelReservation
             // Admin hesabının yetkileri bu ekrandan değiştirilemez.
             if (userName.Equals("Admin", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Admin permissions cannot be changed.");
+                HotelNotice.Warning(this, "Admin permissions cannot be changed.");
                 return;
             }
 
@@ -311,17 +233,19 @@ namespace HotelReservation
 
                 if (updatedRows == 0)
                 {
-                    MessageBox.Show("User could not be updated.");
+                    HotelNotice.Error(this, "User could not be updated.");
                     return;
                 }
 
-                MessageBox.Show("Permissions updated.");
+                HotelNotice.Warning(this, "Permissions updated.");
                 LoadUsers();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not update permissions:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not update permissions:\n" + ex.Message);
             }
         }
     }
 }
+
+

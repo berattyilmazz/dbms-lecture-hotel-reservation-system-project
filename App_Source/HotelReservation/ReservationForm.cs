@@ -7,226 +7,67 @@ using Microsoft.Data.SqlClient;
 namespace HotelReservation
 {
     // Rezervasyon oluşturma, giriş/çıkış ve ödeme işlemlerinin yapıldığı ekran.
-    internal class ReservationForm : Form
+    internal class ReservationForm : DeskForm
     {
-        private ComboBox cmbCustomer;
-        private DateTimePicker dtCheckIn;
-        private DateTimePicker dtCheckOut;
+        private DeskChoice cmbCustomer;
+        private DeskDate dtCheckIn;
+        private DeskDate dtCheckOut;
         private DataGridView gridAvailable;
         private DataGridView gridReservations;
         private DataGridView gridPayments;
         private TextBox txtAmount;
-        private ComboBox cmbMethod;
+        private DeskChoice cmbMethod;
 
         public ReservationForm()
         {
-            Text = "Reservations and Payments";
-            Size = new Size(1000, 720);
-            StartPosition = FormStartPosition.CenterParent;
-
-            // ---------- Yeni rezervasyon bölümü ----------
-            Label lblCustomer = new Label();
-            lblCustomer.Text = "Customer:";
-            lblCustomer.Location = new Point(25, 25);
-            lblCustomer.AutoSize = true;
-
-            cmbCustomer = new ComboBox();
-            cmbCustomer.Location = new Point(100, 22);
-            cmbCustomer.Width = 220;
-            cmbCustomer.DropDownStyle = ComboBoxStyle.DropDownList;
-
-            Label lblCheckIn = new Label();
-            lblCheckIn.Text = "Check-in:";
-            lblCheckIn.Location = new Point(340, 25);
-            lblCheckIn.AutoSize = true;
-
-            dtCheckIn = new DateTimePicker();
-            dtCheckIn.Location = new Point(410, 22);
-            dtCheckIn.Width = 120;
-            dtCheckIn.Format = DateTimePickerFormat.Short;
-            dtCheckIn.Value = DateTime.Today;
-
-            Label lblCheckOut = new Label();
-            lblCheckOut.Text = "Check-out:";
-            lblCheckOut.Location = new Point(550, 25);
-            lblCheckOut.AutoSize = true;
-
-            dtCheckOut = new DateTimePicker();
-            dtCheckOut.Location = new Point(630, 22);
-            dtCheckOut.Width = 120;
-            dtCheckOut.Format = DateTimePickerFormat.Short;
-            dtCheckOut.Value = DateTime.Today.AddDays(1);
-
-            Button btnFind = new Button();
-            btnFind.Text = "Find Rooms";
-            btnFind.Location = new Point(770, 18);
-            btnFind.Width = 180;
-            btnFind.Height = 30;
-            btnFind.Click += FindRooms_Click;
-
-            // Seçilen tarihlerde müsait olan odalar.
-            gridAvailable = CreateGrid();
-            gridAvailable.Location = new Point(25, 60);
-            gridAvailable.Size = new Size(735, 130);
-
-            Button btnCreate = new Button();
-            btnCreate.Text = "Create Reservation";
-            btnCreate.Location = new Point(770, 60);
-            btnCreate.Width = 180;
-            btnCreate.Height = 35;
-            btnCreate.Enabled = UserSession.CanInsert;
-            btnCreate.Click += CreateReservation_Click;
-
-            // ---------- Rezervasyon listesi ----------
-            Label lblReservations = new Label();
-            lblReservations.Text = "Reservations:";
-            lblReservations.Location = new Point(25, 205);
-            lblReservations.AutoSize = true;
-
-            gridReservations = CreateGrid();
-            gridReservations.Location = new Point(25, 230);
-            gridReservations.Size = new Size(735, 220);
-            gridReservations.SelectionChanged += (sender, e) => LoadPayments();
-
-            Button btnCheckIn = new Button();
-            btnCheckIn.Text = "Check In";
-            btnCheckIn.Location = new Point(770, 230);
-            btnCheckIn.Width = 180;
-            btnCheckIn.Height = 35;
-            btnCheckIn.Enabled = UserSession.CanUpdate;
-            btnCheckIn.Click += CheckIn_Click;
-
-            Button btnCheckOut = new Button();
-            btnCheckOut.Text = "Check Out";
-            btnCheckOut.Location = new Point(770, 275);
-            btnCheckOut.Width = 180;
-            btnCheckOut.Height = 35;
-            btnCheckOut.Enabled = UserSession.CanUpdate;
-            btnCheckOut.Click += CheckOut_Click;
-
-            Button btnCancel = new Button();
-            btnCancel.Text = "Cancel Reservation";
-            btnCancel.Location = new Point(770, 320);
-            btnCancel.Width = 180;
-            btnCancel.Height = 35;
-            btnCancel.Enabled = UserSession.CanUpdate;
-            btnCancel.Click += Cancel_Click;
-
-            // Rezervasyonu arşive taşır ve siler.
-            Button btnDelete = new Button();
-            btnDelete.Text = "Delete Reservation";
-            btnDelete.Location = new Point(770, 365);
-            btnDelete.Width = 180;
-            btnDelete.Height = 35;
-            btnDelete.Enabled = UserSession.CanDelete;
-            btnDelete.Click += Delete_Click;
-
-            // ---------- Ödeme bölümü ----------
-            Label lblPayments = new Label();
-            lblPayments.Text = "Payments of selected reservation:";
-            lblPayments.Location = new Point(25, 465);
-            lblPayments.AutoSize = true;
-
-            gridPayments = CreateGrid();
-            gridPayments.Location = new Point(25, 490);
-            gridPayments.Size = new Size(735, 170);
-
-            Label lblAmount = new Label();
-            lblAmount.Text = "Amount:";
-            lblAmount.Location = new Point(770, 493);
-            lblAmount.AutoSize = true;
-
-            txtAmount = new TextBox();
-            txtAmount.Location = new Point(840, 490);
-            txtAmount.Width = 110;
-
-            Label lblMethod = new Label();
-            lblMethod.Text = "Method:";
-            lblMethod.Location = new Point(770, 528);
-            lblMethod.AutoSize = true;
-
-            cmbMethod = new ComboBox();
-            cmbMethod.Location = new Point(840, 525);
-            cmbMethod.Width = 110;
-            cmbMethod.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbMethod.Items.Add("Cash");
-            cmbMethod.Items.Add("Credit Card");
-            cmbMethod.Items.Add("Bank Transfer");
-            cmbMethod.SelectedIndex = 0;
-
-            // Ödeme önce Pending olarak eklenir.
-            Button btnAddPayment = new Button();
-            btnAddPayment.Text = "Add Payment";
-            btnAddPayment.Location = new Point(770, 565);
-            btnAddPayment.Width = 180;
-            btnAddPayment.Height = 35;
-            btnAddPayment.Enabled = UserSession.CanInsert;
-            btnAddPayment.Click += AddPayment_Click;
-
-            // Para alınınca ödeme Completed yapılır.
-            Button btnCompletePayment = new Button();
-            btnCompletePayment.Text = "Complete Payment";
-            btnCompletePayment.Location = new Point(770, 610);
-            btnCompletePayment.Width = 180;
-            btnCompletePayment.Height = 35;
-            btnCompletePayment.Enabled = UserSession.CanUpdate;
-            btnCompletePayment.Click += CompletePayment_Click;
-
-            Controls.Add(lblCustomer);
-            Controls.Add(cmbCustomer);
-            Controls.Add(lblCheckIn);
-            Controls.Add(dtCheckIn);
-            Controls.Add(lblCheckOut);
-            Controls.Add(dtCheckOut);
-            Controls.Add(btnFind);
-            Controls.Add(gridAvailable);
-            Controls.Add(btnCreate);
-
-            Controls.Add(lblReservations);
-            Controls.Add(gridReservations);
-            Controls.Add(btnCheckIn);
-            Controls.Add(btnCheckOut);
-            Controls.Add(btnCancel);
-            Controls.Add(btnDelete);
-
-            Controls.Add(lblPayments);
-            Controls.Add(gridPayments);
-            Controls.Add(lblAmount);
-            Controls.Add(txtAmount);
-            Controls.Add(lblMethod);
-            Controls.Add(cmbMethod);
-            Controls.Add(btnAddPayment);
-            Controls.Add(btnCompletePayment);
-
-            // Ekran açıldığında müşterileri ve rezervasyonları getir.
-            Shown += (sender, e) =>
-            {
-                if (!UserSession.CanRead)
-                {
-                    MessageBox.Show(
-                        "You do not have permission to view reservations."
-                    );
-                    return;
-                }
-
+            Tabs("Reservations","New booking","Payments");
+            gridReservations=Table("Reservations",0);
+            Buttons(0,ActionButton("Check in",CheckIn_Click,UserSession.CanUpdate,true),
+                ActionButton("Check out",CheckOut_Click,UserSession.CanUpdate),
+                ActionButton("Cancel booking",Cancel_Click,UserSession.CanUpdate,danger:true),
+                ActionButton("Delete",Delete_Click,UserSession.CanDelete,danger:true));
+            cmbCustomer=Choice();
+            dtCheckIn=new DeskDate { Value=DateTime.Today };
+            dtCheckOut=new DeskDate { Value=DateTime.Today.AddDays(1) };
+            Group(1,3,180,66,false,Field("Customer",cmbCustomer),Field("Check-in",dtCheckIn),Field("Check-out",dtCheckOut));
+            Buttons(1,ActionButton("Find rooms",FindRooms_Click,UserSession.CanRead,true));
+            gridAvailable=Table("Available rooms",1,180,"Select your dates and choose Find rooms.");
+            dtCheckIn.ValueChanged+=(_,_)=>gridAvailable.DataSource=null;
+            dtCheckOut.ValueChanged+=(_,_)=>gridAvailable.DataSource=null;
+            Buttons(1,ActionButton("Create reservation",CreateReservation_Click,UserSession.CanInsert,true));
+            var guest=Caption("Select a reservation first.");
+            Row(guest,36,2);
+            gridPayments=Table("Payments",2,165,"No payments to display.");
+            txtAmount=Input();
+            cmbMethod=Choice();
+            cmbMethod.Items.AddRange(new object[] {"Cash","Credit Card","Bank Transfer"});
+            cmbMethod.SelectedIndex=0;
+            Group(2,2,160,66,false,Field("Amount",txtAmount),Field("Payment method",cmbMethod));
+            Buttons(2,ActionButton("Add payment",AddPayment_Click,UserSession.CanInsert,true),
+                ActionButton("Complete payment",CompletePayment_Click,UserSession.CanUpdate));
+            int? shownId = null;
+            gridReservations.CurrentCellChanged+=(_,_)=>{
+                int? id = gridReservations.CurrentRow?.DataBoundItem is DataRowView item
+                    ? Convert.ToInt32(item["ReservationId"]) : null;
+                if (id.HasValue && id == shownId && gridPayments.DataSource != null
+                    && ReferenceEquals(gridReservations.DataSource, guest.Tag)) return;
+                guest.Tag = gridReservations.DataSource;
+                shownId = id;
+                Ui.Write(guest,gridReservations.CurrentRow?.DataBoundItem is DataRowView row
+                    ? $"#{row["ReservationId"]}   ·   {row["Customer"]}   ·   Room {row["RoomNumber"]}"
+                    : "Select a reservation first.");
+                txtAmount.Clear();
+                gridPayments.DataSource=null;
+                LoadPayments();
+            };
+            Finish("Reservations and payments",1080,680);
+            Shown+=(_,_)=>{
+                if (!UserSession.CanRead) {HotelNotice.Warning(this, "You do not have permission to view reservations.");return;}
                 LoadCustomers();
                 LoadReservations();
             };
         }
 
-        // Üç tablo da aynı ayarları kullandığı için tek yerden oluşturuyoruz.
-        private DataGridView CreateGrid()
-        {
-            DataGridView grid = new DataGridView();
-            grid.ReadOnly = true;
-            grid.AllowUserToAddRows = false;
-            grid.MultiSelect = false;
-            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            return grid;
-        }
-
-        // Müşterileri açılır listeye doldurur.
         private void LoadCustomers()
         {
             try
@@ -253,7 +94,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load customers:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load customers:\n" + ex.Message);
             }
         }
 
@@ -295,11 +136,25 @@ namespace HotelReservation
                 DataTable reservations = new DataTable();
                 reservations.Load(reader);
 
+                int? previous = gridReservations.CurrentRow?.DataBoundItem is DataRowView prior
+                    ? Convert.ToInt32(prior["ReservationId"]) : null;
                 gridReservations.DataSource = reservations;
+                if (previous.HasValue)
+                {
+                    foreach (DataGridViewRow entry in gridReservations.Rows)
+                    {
+                        if (entry.DataBoundItem is DataRowView record &&
+                            Convert.ToInt32(record["ReservationId"]) == previous.Value)
+                        {
+                            gridReservations.CurrentCell = entry.Cells[0];
+                            break;
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load reservations:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load reservations:\n" + ex.Message);
             }
         }
 
@@ -337,7 +192,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not load payments:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not load payments:\n" + ex.Message);
             }
         }
 
@@ -346,13 +201,13 @@ namespace HotelReservation
         {
             if (!UserSession.CanRead)
             {
-                MessageBox.Show("You do not have permission to view rooms.");
+                HotelNotice.Warning(this, "You do not have permission to view rooms.");
                 return;
             }
 
             if (dtCheckOut.Value.Date <= dtCheckIn.Value.Date)
             {
-                MessageBox.Show("Check-out date must be after check-in date.");
+                HotelNotice.Warning(this, "Check-out date must be after check-in date.");
                 return;
             }
 
@@ -376,12 +231,12 @@ namespace HotelReservation
 
                 if (rooms.Rows.Count == 0)
                 {
-                    MessageBox.Show("No rooms are available for these dates.");
+                    HotelNotice.Info(this, "No rooms are available for these dates.");
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not find rooms:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not find rooms:\n" + ex.Message);
             }
         }
 
@@ -390,21 +245,19 @@ namespace HotelReservation
         {
             if (!UserSession.CanInsert)
             {
-                MessageBox.Show(
-                    "You do not have permission to create reservations."
-                );
+                HotelNotice.Warning(this, "You do not have permission to create reservations.");
                 return;
             }
 
             if (cmbCustomer.SelectedValue == null)
             {
-                MessageBox.Show("Please select a customer.");
+                HotelNotice.Warning(this, "Please select a customer.");
                 return;
             }
 
             if (gridAvailable.CurrentRow?.DataBoundItem is not DataRowView room)
             {
-                MessageBox.Show("Please find and select a room first.");
+                HotelNotice.Warning(this, "Please find and select a room first.");
                 return;
             }
 
@@ -424,20 +277,20 @@ namespace HotelReservation
 
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Reservation created.");
+                HotelNotice.Success(this, "Reservation created.");
 
                 // Oda artık müsait değil, listeyi boşalt.
-                gridAvailable.DataSource = null;
+                gridAvailable.DataSource = null; ShowTab(0);
                 LoadReservations();
             }
             catch (SqlException ex)
             {
                 // Stored procedure'den gelen mesajı göster.
-                MessageBox.Show(ex.Message);
+                HotelNotice.Error(this, ex.Message);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not create reservation:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not create reservation:\n" + ex.Message);
             }
         }
 
@@ -446,13 +299,13 @@ namespace HotelReservation
         {
             if (gridReservations.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a reservation.");
+                HotelNotice.Warning(this, "Please select a reservation.");
                 return;
             }
 
             if (Convert.ToString(row["Status"]) != "Reserved")
             {
-                MessageBox.Show("Only a Reserved reservation can be checked in.");
+                HotelNotice.Warning(this, "Only a Reserved reservation can be checked in.");
                 return;
             }
 
@@ -464,13 +317,13 @@ namespace HotelReservation
         {
             if (gridReservations.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a reservation.");
+                HotelNotice.Warning(this, "Please select a reservation.");
                 return;
             }
 
             if (Convert.ToString(row["Status"]) != "CheckedIn")
             {
-                MessageBox.Show("Only a CheckedIn reservation can be checked out.");
+                HotelNotice.Warning(this, "Only a CheckedIn reservation can be checked out.");
                 return;
             }
 
@@ -480,9 +333,7 @@ namespace HotelReservation
 
             if (paid < total)
             {
-                MessageBox.Show(
-                    "Payment is not complete. Remaining: " + (total - paid)
-                );
+                HotelNotice.Warning(this, "Payment is not complete. Remaining: " + (total - paid));
                 return;
             }
 
@@ -494,21 +345,17 @@ namespace HotelReservation
         {
             if (gridReservations.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a reservation.");
+                HotelNotice.Warning(this, "Please select a reservation.");
                 return;
             }
 
             if (Convert.ToString(row["Status"]) != "Reserved")
             {
-                MessageBox.Show("Only a Reserved reservation can be cancelled.");
+                HotelNotice.Warning(this, "Only a Reserved reservation can be cancelled.");
                 return;
             }
 
-            DialogResult answer = MessageBox.Show(
-                "Cancel this reservation?",
-                "Cancel Reservation",
-                MessageBoxButtons.YesNo
-            );
+            DialogResult answer = HotelNotice.Confirm(this, "Cancel this reservation?", "Cancel reservation", "Yes, cancel");
 
             if (answer != DialogResult.Yes)
             {
@@ -523,24 +370,18 @@ namespace HotelReservation
         {
             if (!UserSession.CanDelete)
             {
-                MessageBox.Show(
-                    "You do not have permission to delete reservations."
-                );
+                HotelNotice.Warning(this, "You do not have permission to delete reservations.");
                 return;
             }
 
             if (gridReservations.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a reservation.");
+                HotelNotice.Warning(this, "Please select a reservation.");
                 return;
             }
 
-            DialogResult answer = MessageBox.Show(
-                "Delete reservation " + row["ReservationId"] + "?\n" +
-                "It will be archived. Its payments will also be deleted.",
-                "Delete Reservation",
-                MessageBoxButtons.YesNo
-            );
+            DialogResult answer = HotelNotice.Confirm(this, "Delete reservation " + row["ReservationId"] + "?\n" +
+                "It will be archived. Its payments will also be deleted.", "Delete Reservation", "Delete");
 
             if (answer != DialogResult.Yes)
             {
@@ -561,17 +402,17 @@ namespace HotelReservation
                 command.Parameters.AddWithValue("@DeletedBy", UserSession.UserName);
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Reservation deleted and archived.");
+                HotelNotice.Success(this, "Reservation deleted and archived.");
                 LoadReservations();
             }
             catch (SqlException ex)
             {
                 // Stored procedure'den gelen mesajı göster.
-                MessageBox.Show(ex.Message);
+                HotelNotice.Error(this, ex.Message);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not delete reservation:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not delete reservation:\n" + ex.Message);
             }
         }
 
@@ -581,9 +422,7 @@ namespace HotelReservation
         {
             if (!UserSession.CanUpdate)
             {
-                MessageBox.Show(
-                    "You do not have permission to update reservations."
-                );
+                HotelNotice.Warning(this, "You do not have permission to update reservations.");
                 return;
             }
 
@@ -607,7 +446,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not update reservation:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not update reservation:\n" + ex.Message);
             }
         }
 
@@ -616,13 +455,13 @@ namespace HotelReservation
         {
             if (!UserSession.CanInsert)
             {
-                MessageBox.Show("You do not have permission to add payments.");
+                HotelNotice.Warning(this, "You do not have permission to add payments.");
                 return;
             }
 
             if (gridReservations.CurrentRow?.DataBoundItem is not DataRowView row)
             {
-                MessageBox.Show("Please select a reservation.");
+                HotelNotice.Warning(this, "Please select a reservation.");
                 return;
             }
 
@@ -630,13 +469,13 @@ namespace HotelReservation
 
             if (status != "Reserved" && status != "CheckedIn")
             {
-                MessageBox.Show("This reservation is closed.");
+                HotelNotice.Warning(this, "This reservation is closed.");
                 return;
             }
 
             if (!decimal.TryParse(txtAmount.Text.Trim(), out decimal amount) || amount <= 0)
             {
-                MessageBox.Show("Please enter a valid amount.");
+                HotelNotice.Warning(this, "Please enter a valid amount.");
                 return;
             }
 
@@ -663,7 +502,7 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not add payment:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not add payment:\n" + ex.Message);
             }
         }
 
@@ -674,19 +513,19 @@ namespace HotelReservation
         {
             if (!UserSession.CanUpdate)
             {
-                MessageBox.Show("You do not have permission to update payments.");
+                HotelNotice.Warning(this, "You do not have permission to update payments.");
                 return;
             }
 
             if (gridPayments.CurrentRow?.DataBoundItem is not DataRowView payment)
             {
-                MessageBox.Show("Please select a payment.");
+                HotelNotice.Warning(this, "Please select a payment.");
                 return;
             }
 
             if (Convert.ToString(payment["Status"]) != "Pending")
             {
-                MessageBox.Show("Only a Pending payment can be completed.");
+                HotelNotice.Warning(this, "Only a Pending payment can be completed.");
                 return;
             }
 
@@ -712,8 +551,14 @@ namespace HotelReservation
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not complete payment:\n" + ex.Message);
+                HotelNotice.Error(this, "Could not complete payment:\n" + ex.Message);
             }
         }
     }
 }
+
+
+
+
+
+

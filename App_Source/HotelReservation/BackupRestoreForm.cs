@@ -7,73 +7,32 @@ using Microsoft.Data.SqlClient;
 namespace HotelReservation
 {
     // Veritabanını yedekleme ve geri yükleme ekranı.
-    internal class BackupRestoreForm : Form
+    internal class BackupRestoreForm : DeskForm
     {
         private TextBox txtFilePath;
 
         public BackupRestoreForm()
         {
-            // Ekran yalnızca Admin tarafından kullanılabilir.
-            if (!UserSession.IsAdmin)
-            {
-                throw new InvalidOperationException(
-                    "Only Admin can manage backups."
-                );
-            }
-
-            Text = "Backup and Restore";
-            Size = new Size(650, 270);
-            StartPosition = FormStartPosition.CenterParent;
-
-            Label lblInfo = new Label();
-            lblInfo.Text =
-                "Enter a file path accessible by the SQL Server computer.";
-            lblInfo.Location = new Point(25, 25);
-            lblInfo.AutoSize = true;
-
-            Label lblPath = new Label();
-            lblPath.Text = "Backup file:";
-            lblPath.Location = new Point(25, 70);
-            lblPath.AutoSize = true;
-
-            txtFilePath = new TextBox();
-            txtFilePath.Location = new Point(110, 67);
-            txtFilePath.Width = 370;
-
-            Button btnBrowse = new Button();
-            btnBrowse.Text = "Browse";
-            btnBrowse.Location = new Point(490, 65);
-            btnBrowse.Height = 35;
-            btnBrowse.Click += BrowseButton_Click;
-
-            Button btnBackup = new Button();
-            btnBackup.Text = "Backup";
-            btnBackup.Location = new Point(110, 120);
-            btnBackup.Width = 150;
-            btnBackup.Height = 35;
-            btnBackup.Click += BackupButton_Click;
-
-            Button btnRestore = new Button();
-            btnRestore.Text = "Restore";
-            btnRestore.Location = new Point(280, 120);
-            btnRestore.Width = 150;
-            btnRestore.Height = 35;
-            btnRestore.Click += RestoreButton_Click;
-
-            Controls.Add(lblInfo);
-            Controls.Add(lblPath);
-            Controls.Add(txtFilePath);
-            Controls.Add(btnBrowse);
-            Controls.Add(btnBackup);
-            Controls.Add(btnRestore);
+            if (!UserSession.IsAdmin) throw new InvalidOperationException("Only Admin can manage backups.");
+            txtFilePath=Input();
+            txtFilePath.PlaceholderText="Path to a .bak file";
+            Row(Caption("Choose a file path that SQL Server can access."),42);
+            Fields(1,Field("Backup file",txtFilePath));
+            Actions(ActionButton("Browse",BrowseButton_Click),ActionButton("Back up",BackupButton_Click,primary:true));
+            Row(Caption("Restore database",15,true),38);
+            var warning=Caption("Restoring replaces the current database and disconnects active users. Check the selected backup before continuing.");
+            warning.ForeColor=Color.FromArgb(128,55,46);
+            warning.AutoEllipsis=false;
+            Row(warning,84);
+            Actions(ActionButton("Restore backup",RestoreButton_Click,danger:true));
+            Finish("Backup and restore",740,545,820);
         }
 
-        // Bilgisayardan dosya yolu seçilmesini sağlar.
         private void BrowseButton_Click(object? sender, EventArgs e)
         {
             using SaveFileDialog dialog = new SaveFileDialog();
 
-            dialog.Filter = "SQL Server Backup (*.bak)|*.bak";
+            dialog.Filter = Ui.Turkish ? "SQL Server yedeği (*.bak)|*.bak" : "SQL Server Backup (*.bak)|*.bak";
             dialog.DefaultExt = "bak";
             dialog.AddExtension = true;
             dialog.OverwritePrompt = false;
@@ -139,7 +98,7 @@ namespace HotelReservation
         {
             if (!UserSession.IsAdmin)
             {
-                MessageBox.Show("Only Admin can manage backups.");
+                HotelNotice.Warning(this, "Only Admin can manage backups.");
                 return;
             }
 
@@ -147,16 +106,11 @@ namespace HotelReservation
 
             if (filePath == "")
             {
-                MessageBox.Show("Please enter a backup file path.");
+                HotelNotice.Warning(this, "Please enter a backup file path.");
                 return;
             }
 
-            DialogResult answer = MessageBox.Show(
-                "An existing backup file at this path will be overwritten. Continue?",
-                "Backup",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning
-            );
+            DialogResult answer = HotelNotice.Confirm(this, "An existing backup file at this path will be overwritten. Continue?", "Backup", "Back up");
 
             if (answer != DialogResult.Yes)
             {
@@ -182,11 +136,11 @@ namespace HotelReservation
 
                 command.ExecuteNonQuery();
 
-                MessageBox.Show("Backup completed successfully.");
+                HotelNotice.Success(this, "Backup completed successfully.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Backup failed:\n" + ex.Message);
+                HotelNotice.Error(this, "Backup failed:\n" + ex.Message);
             }
         }
 
@@ -195,7 +149,7 @@ namespace HotelReservation
         {
             if (!UserSession.IsAdmin)
             {
-                MessageBox.Show("Only Admin can manage backups.");
+                HotelNotice.Warning(this, "Only Admin can manage backups.");
                 return;
             }
 
@@ -203,17 +157,12 @@ namespace HotelReservation
 
             if (filePath == "")
             {
-                MessageBox.Show("Please enter a backup file path.");
+                HotelNotice.Warning(this, "Please enter a backup file path.");
                 return;
             }
 
-            DialogResult answer = MessageBox.Show(
-                "The current database will be overwritten and active " +
-                "connections will be closed. Continue?",
-                "Restore",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning
-            );
+            DialogResult answer = HotelNotice.Confirm(this, "The current database will be overwritten and active " +
+                "connections will be closed. Continue?", "Restore", "Restore");
 
             if (answer != DialogResult.Yes)
             {
@@ -272,9 +221,7 @@ namespace HotelReservation
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show(
-                            "Could not return to MULTI_USER mode:\n" + ex.Message
-                        );
+                        HotelNotice.Error(this, "Could not return to MULTI_USER mode:\n" + ex.Message);
                     }
 
                     SqlConnection.ClearAllPools();
@@ -282,14 +229,12 @@ namespace HotelReservation
 
                 if (restored)
                 {
-                    MessageBox.Show(
-                        "Restore completed. Please restart the application."
-                    );
+                    HotelNotice.Success(this, "Restore completed. Please restart the application.");
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Restore failed:\n" + ex.Message);
+                HotelNotice.Error(this, "Restore failed:\n" + ex.Message);
             }
             finally
             {
@@ -304,3 +249,6 @@ namespace HotelReservation
         }
     }
 }
+
+
+
