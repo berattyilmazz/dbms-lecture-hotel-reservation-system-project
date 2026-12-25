@@ -12,15 +12,18 @@ GO
 -- ÖRNEK ODA TİPLERİ
 -- =====================================================
 -- Oda eklerken bir oda tipi seçmek gerekiyor.
--- Tablo boşsa birkaç tane ekliyoruz.
-IF NOT EXISTS (SELECT * FROM RoomTypes)
-BEGIN
-    INSERT INTO RoomTypes (Name, Description, Capacity, BasePrice)
-    VALUES
-        (N'Single', N'Tek kişilik oda', 1, 1500),
-        (N'Double', N'Çift kişilik oda', 2, 2500),
-        (N'Suite',  N'Suit oda',         4, 5000);
-END
+-- Mevcut fiyat ve kapasitelere dokunmadan eksik tipleri tamamla.
+INSERT INTO dbo.RoomTypes (Name, Description, Capacity, BasePrice)
+SELECT s.Name, s.Description, s.Capacity, s.BasePrice
+FROM (VALUES
+    (N'Single', N'Tek kişilik oda', 1, 1500),
+    (N'Double', N'Çift kişilik oda', 2, 2500),
+    (N'Suite',  N'Suit oda',         4, 5000)
+) AS s(Name, Description, Capacity, BasePrice)
+WHERE NOT EXISTS (
+    SELECT 1 FROM dbo.RoomTypes AS t WITH (UPDLOCK, HOLDLOCK)
+    WHERE t.Name = s.Name
+);
 GO
 
 

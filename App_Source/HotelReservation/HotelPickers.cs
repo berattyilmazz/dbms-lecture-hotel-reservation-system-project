@@ -71,8 +71,10 @@ internal abstract class DeskPicker : Control
             g.DrawLines(pen,new Point[]{new(cx-D(5),cy-dy),new(cx,cy+dy),new(cx+D(5),cy-dy)});
         }
         bool empty=Text.Length==0;
+        int iconWidth = this is DeskChoice { DisplayMember: "Name" }
+            ? HotelCells.DrawRoomIcon(g,Text,ClientRectangle,D(18),false) : 0;
         TextRenderer.DrawText(g,empty?Ui.T("Select "+AccessibleName?.ToLowerInvariant()):this is DeskChoice list?list.DisplayText:Text,Font,
-            new Rectangle(0,0,Math.Max(1,Width-D(29)),Height),empty?Color.FromArgb(115,101,86):HotelTheme.Ink,
+            new Rectangle(iconWidth,0,Math.Max(1,Width-D(29)-iconWidth),Height),empty?Color.FromArgb(115,101,86):HotelTheme.Ink,
             TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
     }
 }
@@ -359,7 +361,8 @@ internal sealed class DeskChoice : DeskPicker
     }
     internal string DisplayText=>DisplayMember=="FullName"?Text:Ui.T(Text);
     protected override Flyout CreateFlyout()=>new ChoiceMenu(Items.Select(x=>DisplayMember=="FullName"?LabelOf(x):Ui.T(LabelOf(x))).ToArray(),index,
-        i=>SelectedIndex=i,AccessibleName=="Customer"?"No customers yet. Add one in Customers.":"No options available.");
+        i=>SelectedIndex=i,AccessibleName=="Customer"?"No customers yet. Add one in Customers.":"No options available.",
+        DisplayMember=="Name" ? Items.Select(LabelOf).ToArray() : null);
 }
 
 internal sealed class ChoiceMenu : Flyout
@@ -374,8 +377,10 @@ internal sealed class ChoiceMenu : Flyout
     private int Header=>search==null?D(7):D(48);
     private int Row=>D(35);
     private int Rows=>Math.Max(1,Math.Min(7,labels.Length));
-    internal ChoiceMenu(string[] labels,int chosen,Action<int> select,string empty)
+    private readonly string[]? roomTypes;
+    internal ChoiceMenu(string[] labels,int chosen,Action<int> select,string empty,string[]? roomTypes=null)
     {
+        this.roomTypes=roomTypes;
         this.labels=labels;this.chosen=chosen;this.select=select;this.empty=empty;
         AccessibleRole=AccessibleRole.List;
         filtered=Enumerable.Range(0,labels.Length).ToList();
@@ -449,6 +454,12 @@ internal sealed class ChoiceMenu : Flyout
             if(active || i==(hovered>=0?hovered:cursor))
                 RoundedShape.Draw(g,r,active?HotelTheme.Khaki:HotelTheme.Sand,Edge,0,D(10));
             r.Inflate(-D(10),0);r.Width-=D(22);
+            if(roomTypes != null)
+            {
+                int offset=HotelCells.DrawRoomIcon(g,roomTypes[idx],r,D(18),active);
+                r.X+=offset;
+                r.Width-=offset;
+            }
             TextRenderer.DrawText(g,labels[idx],Font,r,active?HotelTheme.Paper:HotelTheme.Ink,
                 TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
             if(active)TextRenderer.DrawText(g,"✓",Font,new Rectangle(r.Right,r.Top,D(22),r.Height),HotelTheme.Paper,Center);
@@ -460,4 +471,3 @@ internal sealed class ChoiceMenu : Flyout
         }
     }
 }
-

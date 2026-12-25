@@ -111,6 +111,18 @@ internal static class Ui
         ["Passport number"] = "Pasaport no",
         ["Email"] = "E-posta",
         ["Add customer"] = "Müşteri ekle",
+        ["Edit room"] = "Odayı düzenle",
+        ["Edit customer"] = "Müşteriyi düzenle",
+        ["Search rooms"] = "Oda ara",
+        ["101 or suite available"] = "101 veya süit müsait",
+        ["All types"] = "Tüm tipler",
+        ["All statuses"] = "Tüm durumlar",
+        ["All floors"] = "Tüm katlar",
+        ["Edit"] = "Düzenle",
+        ["Reset filters"] = "Filtreleri temizle",
+        ["Select a record to edit."] = "Düzenlemek için bir kayıt seçin.",
+        ["No matching rooms."] = "Eşleşen oda bulunamadı.",
+        ["Name, ID, passport, phone or email"] = "Ad, kimlik, pasaport, telefon veya e-posta",
         ["Search customers"] = "Müşteri ara",
         ["Search"] = "Ara",
         ["Name, national ID or passport"] = "Ad, kimlik veya pasaport no",
@@ -178,7 +190,9 @@ internal static class Ui
         ["Could not load users:"] = "Kullanıcılar yüklenemedi:",
         ["Please enter a username."] = "Kullanıcı adı girin.",
         ["Password must be at least 10 characters long."] = "Şifre en az 10 karakter olmalıdır.",
-        ["User created. Select the user to set permissions."] = "Kullanıcı oluşturuldu. Yetkileri düzenlemek için kullanıcıyı seçin.",
+        ["User created."] = "Kullanıcı oluşturuldu.",
+        ["Search by username"] = "Kullanıcı adıyla ara",
+        ["No matching users."] = "Eşleşen kullanıcı bulunamadı.",
         ["This username is already in use."] = "Bu kullanıcı adı kullanımda.",
         ["Could not create user:"] = "Kullanıcı oluşturulamadı:",
         ["Please select a user."] = "Bir kullanıcı seçin.",
@@ -248,6 +262,8 @@ internal static class Ui
         ["Room deleted."] = "Oda silindi.",
         ["Could not delete room:"] = "Oda silinemedi:",
     };
+
+    public static string TurkishText(string key) => tr.TryGetValue(key, out var value) ? value : key;
 
     public static string T(string value)
     {

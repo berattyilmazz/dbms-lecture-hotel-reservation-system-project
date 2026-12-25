@@ -9,7 +9,7 @@ namespace HotelReservation
 {
     // Müşterilerin eklendiği, güncellendiği, silindiği ve listelendiği ekran.
     // Dosyadan içe aktarma ve dosyaya dışa aktarma da buradan yapılır.
-    internal class CustomerForm : DeskForm
+    internal class CustomerForm : DirectoryPage
     {
         private TextBox txtFirstName;
         private TextBox txtLastName;
@@ -20,8 +20,6 @@ namespace HotelReservation
         private TextBox txtSearch;
         private DataGridView gridCustomers;
 
-        // Tabloda seçili müşterinin numarası. 0 = seçili müşteri yok.
-        private int selectedCustomerId = 0;
 
         public CustomerForm()
         {
@@ -32,23 +30,21 @@ namespace HotelReservation
             txtPassportNo = Input(30);
             txtEmail = Input(254);
             txtSearch = Input(100);
-            txtSearch.PlaceholderText = "Name, national ID or passport";
-            txtSearch.KeyDown += (_,e) => {
-                if(e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; LoadCustomers(); }
-            };
-            Fields(3, Field("First name",txtFirstName), Field("Last name",txtLastName), Field("Phone",txtPhone),
-                Field("National ID",txtNationalId), Field("Passport number",txtPassportNo), Field("Email",txtEmail));
-            Actions(ActionButton("Add customer",Add_Click,UserSession.CanInsert,true),
-                ActionButton("Update",Update_Click,UserSession.CanUpdate),
-                ActionButton("Delete",Delete_Click,UserSession.CanDelete,danger:true),
-                ActionButton("Clear",(_,_)=>ClearInputs()));
-            Group(-1,2,152,66,false,Field("Search customers",txtSearch),
-                AlignedButton(ActionButton("Search",(_,_)=>LoadCustomers(),UserSession.CanRead,true)));
-            gridCustomers=Table("Customer directory",empty:"No matching customers.");
-            gridCustomers.SelectionChanged+=CustomerSelection_Changed;
-            Actions(ActionButton("Import customers",Import_Click,UserSession.CanInsert),
+            DirectoryTabs("Search customers","Add customer");
+            txtSearch.PlaceholderText="Name, ID, passport, phone or email";
+            Group(0,1,152,66,false,Field("Search customers",txtSearch));
+            gridCustomers=Table("Customer directory",0,180,"No matching customers.");
+            txtSearch.TextChanged+=(_,_)=>FilterCustomers();
+            SearchKeys(txtSearch,txtSearch.Clear);
+            Buttons(0,EditButton(),ActionButton("Delete",Delete_Click,UserSession.CanDelete,danger:true),
+                ActionButton("Clear",(_,_)=>txtSearch.Clear()), ActionButton("Refresh",(_,_)=>LoadCustomers()));
+            Buttons(0,ActionButton("Import customers",Import_Click,UserSession.CanInsert),
                 ActionButton("Export customers",ExportCustomers_Click,UserSession.CanRead),
                 ActionButton("Export reservations",ExportReservations_Click,UserSession.CanRead));
+            Group(1,3,166,66,false, Field("First name",txtFirstName), Field("Last name",txtLastName), Field("Phone",txtPhone),
+                Field("National ID",txtNationalId), Field("Passport number",txtPassportNo), Field("Email",txtEmail));
+            EditorActions(gridCustomers,Add_Click,Update_Click);
+
             Finish("Customers",1080,740);
             Shown+=(_,_)=>LoadCustomers();
         }
@@ -63,11 +59,8 @@ namespace HotelReservation
 
             try
             {
-                gridCustomers.DataSource = GetCustomers(txtSearch.Text.Trim());
-                gridCustomers.Columns["CustomerId"].Visible = false;
-
-                // İlk satır otomatik seçilmesin, kutular boş başlasın.
-                ClearInputs();
+                directory=GetCustomers("");
+                FilterCustomers();
             }
             catch (Exception ex)
             {
@@ -109,17 +102,36 @@ namespace HotelReservation
             return customers;
         }
 
-        // Tabloda müşteri seçilince bilgilerini kutulara yazar.
-        private void CustomerSelection_Changed(object? sender, EventArgs e)
-        {
-            if (gridCustomers.SelectedRows.Count == 0 ||
-                gridCustomers.SelectedRows[0].DataBoundItem is not DataRowView row)
-            {
-                selectedCustomerId = 0;
-                return;
-            }
+        private DataTable? directory;
 
-            selectedCustomerId = Convert.ToInt32(row["CustomerId"]);
+        private void FilterCustomers()
+        {
+            if(directory==null) return;
+            var words=Terms(txtSearch);
+            var filtered=directory.Clone();
+            foreach(DataRow row in directory.Rows)
+            {
+                string text=Fold($"{row["FirstName"]} {row["LastName"]} {row["NationalId"]} {row["PassportNo"]} {row["Phone"]} {row["Email"]}");
+                string phone=new string(row["Phone"].ToString()!.Where(char.IsDigit).ToArray());
+                if(words.All(w=>text.Contains(w,StringComparison.Ordinal)||phone.Contains(w,StringComparison.Ordinal)))
+                    filtered.ImportRow(row);
+            }
+            gridCustomers.DataSource=filtered;
+            gridCustomers.Columns["CustomerId"].Visible=false;
+            gridCustomers.CurrentCell=null;
+            gridCustomers.ClearSelection();
+        }
+
+        protected override Action CaptureDraft()
+        {
+            var fields=new[]{txtFirstName,txtLastName,txtPhone,txtNationalId,txtPassportNo,txtEmail};
+            var values=fields.Select(f=>f.Text).ToArray();
+            return ()=>{for(int i=0;i<fields.Length;i++)fields[i].Text=values[i];};
+        }
+
+        protected override void FillEditor(DataRowView row)
+        {
+
             txtFirstName.Text = Convert.ToString(row["FirstName"]);
             txtLastName.Text = Convert.ToString(row["LastName"]);
             txtNationalId.Text = Convert.ToString(row["NationalId"]);
@@ -204,6 +216,8 @@ namespace HotelReservation
                 command.ExecuteNonQuery();
 
                 HotelNotice.Success(this, "Customer added.");
+                ClearInputs();
+                txtSearch.Clear();
                 RefreshAfterChange();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
@@ -225,7 +239,7 @@ namespace HotelReservation
                 return;
             }
 
-            if (selectedCustomerId == 0)
+            if (EditingRow is not DataRowView selected)
             {
                 HotelNotice.Warning(this, "Please select a customer.");
                 return;
@@ -254,7 +268,7 @@ namespace HotelReservation
 
                 using SqlCommand command = new SqlCommand(query, connection);
                 AddCustomerParameters(command);
-                command.Parameters.AddWithValue("@customerId", selectedCustomerId);
+                command.Parameters.AddWithValue("@customerId", selected["CustomerId"]);
 
                 // 0 satır değiştiyse müşteri bu arada silinmiş demektir.
                 int changedRows = command.ExecuteNonQuery();
@@ -281,7 +295,7 @@ namespace HotelReservation
                 return;
             }
 
-            if (selectedCustomerId == 0 ||
+            if (gridCustomers.SelectedRows.Count == 0 ||
                 gridCustomers.SelectedRows[0].DataBoundItem is not DataRowView row)
             {
                 HotelNotice.Warning(this, "Please select a customer.");
@@ -305,7 +319,7 @@ namespace HotelReservation
                 using SqlCommand command =
                     new SqlCommand("sp_DeleteCustomer", connection);
                 command.CommandType = CommandType.StoredProcedure;
-                command.Parameters.AddWithValue("@CustomerId", selectedCustomerId);
+                command.Parameters.AddWithValue("@CustomerId", row["CustomerId"]);
                 command.Parameters.AddWithValue("@DeletedBy", UserSession.UserName);
                 command.ExecuteNonQuery();
 
@@ -454,7 +468,7 @@ namespace HotelReservation
         // Okuma yetkisi olmayan kullanıcıda liste yüklenmez.
         private void RefreshAfterChange()
         {
-            ClearInputs();
+            ToList();
 
             if (UserSession.CanRead)
             {
@@ -463,10 +477,9 @@ namespace HotelReservation
         }
 
         // Giriş kutularını ve tablodaki seçimi temizler.
-        private void ClearInputs()
+        protected override void ClearInputs()
         {
-            gridCustomers.ClearSelection();
-            selectedCustomerId = 0;
+
 
             txtFirstName.Clear();
             txtLastName.Clear();
@@ -477,7 +490,3 @@ namespace HotelReservation
         }
     }
 }
-
-
-
-

@@ -26,7 +26,7 @@ internal sealed class MainForm : HotelWindow
     private readonly Label message = LabelFor("Loading today's schedule…", 11);
     private readonly RoundedPanel schedule = new();
     private readonly RoundedButton refresh = new() { Text = "Refresh" };
-    private readonly DataGridView grid = new();
+    private readonly DataGridView grid = new HotelGrid();
     private readonly List<Nav> links = new();
     private readonly List<RoundedPanel> cards = new();
     private readonly List<Label> numbers = new();
@@ -240,6 +240,9 @@ internal sealed class MainForm : HotelWindow
     private void InitGrid()
     {
         grid.CellFormatting += Ui.FormatCell;
+        grid.CellPainting += HotelCells.Paint;
+        var badgeFont = new Font("Segoe UI Semibold", 9f);
+        grid.Disposed += (_, _) => badgeFont.Dispose();
         grid.ReadOnly = true;
         grid.AllowUserToAddRows = grid.AllowUserToDeleteRows = grid.AllowUserToResizeRows = false;
         grid.RowHeadersVisible = grid.MultiSelect = grid.EnableHeadersVisualStyles = false;
@@ -263,10 +266,10 @@ internal sealed class MainForm : HotelWindow
             ("Guest","Guest",170), ("Room","Room",74), ("Visit","Visit",105),
             ("In","Check-in",100), ("Out","Check-out",100), ("Status","Status",115) })
             grid.Columns.Add(new DataGridViewTextBoxColumn {Name=name,HeaderText=header,FillWeight=weight});
+        
+        grid.Columns["Status"]!.DefaultCellStyle.Font = badgeFont;
         grid.Columns["In"]!.DefaultCellStyle.Format = grid.Columns["Out"]!.DefaultCellStyle.Format = "dd MMM";
         grid.Columns["In"]!.DefaultCellStyle.FormatProvider = grid.Columns["Out"]!.DefaultCellStyle.FormatProvider = English;
-        grid.CellMouseEnter += (_,e) => { if (e.RowIndex >= 0) grid.Rows[e.RowIndex].DefaultCellStyle.BackColor = HotelTheme.Sand; };
-        grid.CellMouseLeave += (_,e) => { if (e.RowIndex >= 0 && e.RowIndex < grid.RowCount) grid.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.Empty; };
     }
 
     private void DisplayDay(DailyOverview data)
@@ -377,5 +380,3 @@ internal sealed class MainForm : HotelWindow
         }
     }
 }
-
-

@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 namespace HotelReservation
 {
     // Odaların eklendiği, güncellendiği, silindiği ve listelendiği ekran.
-    internal class RoomForm : DeskForm
+    internal class RoomForm : DirectoryPage
     {
         private TextBox txtRoomNumber;
         private DeskChoice cmbRoomType;
@@ -24,18 +24,45 @@ namespace HotelReservation
             txtPrice = Input();
             chkMaintenance = Check("Under maintenance");
             cmbRoomType.SelectedIndexChanged += RoomType_Changed;
-            Fields(4, Field("Room number", txtRoomNumber), Field("Room type", cmbRoomType),
+            DirectoryTabs("Search rooms","Add room");
+            queryBox.PlaceholderText="101 or suite available";
+            typeFilter.Items.Add("All types");
+            statusFilter.Items.AddRange(new object[]{"All statuses","Available","Occupied","Reserved","Maintenance"});
+            floorFilter.Items.Add("All floors");
+            typeFilter.SelectedIndex=statusFilter.SelectedIndex=floorFilter.SelectedIndex=0;
+            Group(0,4,156,66,false,Field("Search",queryBox),Field("Room type",typeFilter),
+                Field("Status",statusFilter),Field("Floor",floorFilter));
+            gridRooms = Table("Room directory",0,180,"No matching rooms.");
+            Buttons(0,EditButton(),ActionButton("Delete",Delete_Click,UserSession.CanDelete,danger:true),
+                ActionButton("Reset filters",(_,_)=>ResetFilters()),ActionButton("Refresh",(_,_)=>LoadRooms()));
+            queryBox.TextChanged+=(_,_)=>FilterRooms();
+            SearchKeys(queryBox,ResetFilters);
+            foreach(var filter in new[]{typeFilter,statusFilter,floorFilter})
+                filter.SelectedIndexChanged+=(_,_)=>FilterRooms();
+
+            Group(1,2,180,66,false, Field("Room number", txtRoomNumber), Field("Room type", cmbRoomType),
                 Field("Floor", txtFloor), Field("Nightly rate", txtPrice));
-            Row(chkMaintenance, 26);
-            Actions(ActionButton("Add room", Add_Click, UserSession.CanInsert, true),
-                ActionButton("Update", Update_Click, UserSession.CanUpdate),
-                ActionButton("Delete", Delete_Click, UserSession.CanDelete, danger:true),
-                ActionButton("Clear", (_,_) => ClearInputs()));
-            gridRooms = Table("Room directory", empty:"No rooms to display.");
-            gridRooms.CurrentCellChanged += RoomSelection_Changed;
+            Row(chkMaintenance,26,1);
+            EditorActions(gridRooms,Add_Click,Update_Click);
+
             Finish("Rooms", 960, 630);
             Shown += (_,_) => { if (UserSession.CanRead) { LoadRoomTypes(); LoadRooms(); } };
         }
+
+        // Keep these defaults in sync with Database_Scripts/04_rooms_reservations.sql.
+        private const string EnsureRoomTypesSql = """
+            INSERT INTO dbo.RoomTypes (Name, Description, Capacity, BasePrice)
+            SELECT s.Name, s.Description, s.Capacity, s.BasePrice
+            FROM (VALUES
+                (N'Single', N'Tek kişilik oda', 1, 1500),
+                (N'Double', N'Çift kişilik oda', 2, 2500),
+                (N'Suite',  N'Suit oda',         4, 5000)
+            ) AS s(Name, Description, Capacity, BasePrice)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dbo.RoomTypes AS t WITH (UPDLOCK, HOLDLOCK)
+                WHERE t.Name = s.Name
+            );
+            """;
 
         private void LoadRoomTypes()
         {
@@ -43,10 +70,18 @@ namespace HotelReservation
             {
                 using SqlConnection connection = Db.Open();
 
+                // A read-only account must never initialize the catalogue.
+                if (UserSession.IsAdmin || UserSession.CanInsert)
+                {
+                    using var ensure = new SqlCommand(EnsureRoomTypesSql, connection);
+                    ensure.ExecuteNonQuery();
+                }
+
                 string query = @"
                     SELECT RoomTypeId, Name, BasePrice
-                    FROM RoomTypes
-                    ORDER BY Name;
+                    FROM dbo.RoomTypes
+                    ORDER BY CASE Name WHEN N'Single' THEN 1 WHEN N'Double' THEN 2
+                                       WHEN N'Suite' THEN 3 ELSE 4 END, Name;
                 ";
 
                 using SqlCommand command = new SqlCommand(query, connection);
@@ -58,6 +93,14 @@ namespace HotelReservation
                 cmbRoomType.DisplayMember = "Name";
                 cmbRoomType.ValueMember = "RoomTypeId";
                 cmbRoomType.DataSource = types;
+                typeFilter.Items.RemoveRange(1,typeFilter.Items.Count-1);
+                foreach(DataRow type in types.Rows) typeFilter.Items.Add((string)type["Name"]);
+                if (types.Rows.Count == 0)
+                {
+                    HotelNotice.Warning(this, Ui.Turkish
+                        ? "Oda tipi bulunamadı. Admin hesabıyla Odalar ekranını açın."
+                        : "No room types found. Open Rooms as Admin to initialize them.");
+                }
             }
             catch (Exception ex)
             {
@@ -98,9 +141,7 @@ namespace HotelReservation
                 DataTable rooms = new DataTable();
                 rooms.Load(reader);
 
-                gridRooms.DataSource = rooms;
-                gridRooms.Columns["RoomId"].Visible = false;
-                gridRooms.Columns["RoomTypeId"].Visible = false;
+                BindRooms(rooms);
             }
             catch (Exception ex)
             {
@@ -109,29 +150,92 @@ namespace HotelReservation
         }
 
         // Oda tipi seçilince fiyat kutusu boşsa tipin fiyatını yazar.
+        private string? suggestedPrice;
+
         private void RoomType_Changed(object? sender, EventArgs e)
         {
-            if (txtPrice.Text.Trim() != "")
+            if (txtPrice.Text.Trim() != "" && txtPrice.Text != suggestedPrice)
             {
                 return;
             }
 
             if (cmbRoomType.SelectedItem is DataRowView type)
             {
-                txtPrice.Text = Convert.ToDecimal(type["BasePrice"]).ToString("0.##");
+                suggestedPrice = Convert.ToDecimal(type["BasePrice"]).ToString("0.##");
+                txtPrice.Text = suggestedPrice;
             }
         }
 
-        // Tabloda oda seçilince bilgilerini kutulara yazar.
-        private void RoomSelection_Changed(object? sender, EventArgs e)
+        private readonly TextBox queryBox = Input(128);
+        private readonly DeskChoice typeFilter = Choice(), statusFilter = Choice(), floorFilter = Choice();
+        private DataTable? directory;
+        private bool filtering;
+
+        private void ResetFilters()
         {
-            if (gridRooms.CurrentRow?.DataBoundItem is not DataRowView row)
+            filtering=true;
+            queryBox.Clear();
+            typeFilter.SelectedIndex=statusFilter.SelectedIndex=floorFilter.SelectedIndex=0;
+            filtering=false;
+            FilterRooms();
+        }
+
+        private void BindRooms(DataTable rooms)
+        {
+            directory=rooms;
+            filtering=true;
+            string old=floorFilter.Text;
+            floorFilter.SelectedIndex=-1;
+            floorFilter.Items.Clear();
+            floorFilter.Items.Add("All floors");
+            foreach(int floor in rooms.AsEnumerable().Where(r=>!r.IsNull("FloorNumber"))
+                .Select(r=>Convert.ToInt32(r["FloorNumber"])).Distinct().OrderBy(x=>x))
+                floorFilter.Items.Add(floor.ToString());
+            floorFilter.SelectedIndex=Math.Max(0,floorFilter.Items.IndexOf(old));
+            filtering=false;
+            FilterRooms();
+        }
+
+        private void FilterRooms()
+        {
+            if(filtering || directory==null) return;
+            var words=Terms(queryBox);
+            var filtered=directory.Clone();
+            foreach(DataRow row in directory.Rows)
             {
-                return;
+                var kind=(string)row["RoomType"];
+                var state=(string)row["Status"];
+                if(typeFilter.SelectedIndex>0 && typeFilter.Text!=kind ||
+                   statusFilter.SelectedIndex>0 && statusFilter.Text!=state ||
+                   floorFilter.SelectedIndex>0 && floorFilter.Text!=row["FloorNumber"].ToString()) continue;
+                var text=Fold($"{row["RoomNumber"]} {kind} {Ui.TurkishText(kind)} {state} {Ui.TurkishText(state)}");
+                if(words.All(w=>text.Contains(w,StringComparison.Ordinal))) filtered.ImportRow(row);
             }
+            gridRooms.DataSource=filtered;
+            gridRooms.Columns["RoomId"].Visible=gridRooms.Columns["RoomTypeId"].Visible=false;
+            gridRooms.CurrentCell=null;
+            gridRooms.ClearSelection();
+        }
+
+        protected override Action CaptureDraft()
+        {
+            var draft=(txtRoomNumber.Text,txtFloor.Text,txtPrice.Text,cmbRoomType.SelectedIndex,chkMaintenance.Checked,suggestedPrice);
+            return ()=>{
+                cmbRoomType.SelectedIndex=draft.Item4;
+                txtRoomNumber.Text=draft.Item1;
+                txtFloor.Text=draft.Item2;
+                txtPrice.Text=draft.Item3;
+                chkMaintenance.Checked=draft.Item5;
+                suggestedPrice=draft.Item6;
+            };
+        }
+
+        protected override void FillEditor(DataRowView row)
+        {
 
             txtRoomNumber.Text = Convert.ToString(row["RoomNumber"]);
             txtFloor.Text = Convert.ToString(row["FloorNumber"]);
+            suggestedPrice = null;
             txtPrice.Text = Convert.ToDecimal(row["NightlyPrice"]).ToString("0.##");
             cmbRoomType.SelectedValue = Convert.ToInt32(row["RoomTypeId"]);
             chkMaintenance.Checked =
@@ -217,6 +321,8 @@ namespace HotelReservation
 
                 HotelNotice.Success(this, "Room added.");
                 ClearInputs();
+                ResetFilters();
+                ToList();
                 LoadRooms();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
@@ -238,7 +344,7 @@ namespace HotelReservation
                 return;
             }
 
-            if (gridRooms.CurrentRow?.DataBoundItem is not DataRowView row)
+            if (EditingRow is not DataRowView row)
             {
                 HotelNotice.Warning(this, "Please select a room.");
                 return;
@@ -292,6 +398,7 @@ namespace HotelReservation
                 command.ExecuteNonQuery();
 
                 HotelNotice.Success(this, "Room updated.");
+                ToList();
                 LoadRooms();
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
@@ -313,7 +420,7 @@ namespace HotelReservation
                 return;
             }
 
-            if (gridRooms.CurrentRow?.DataBoundItem is not DataRowView row)
+            if (gridRooms.SelectedRows.Count == 0 || gridRooms.SelectedRows[0].DataBoundItem is not DataRowView row)
             {
                 HotelNotice.Warning(this, "Please select a room.");
                 return;
@@ -340,7 +447,6 @@ namespace HotelReservation
                 command.ExecuteNonQuery();
 
                 HotelNotice.Success(this, "Room deleted.");
-                ClearInputs();
                 LoadRooms();
             }
             catch (SqlException ex)
@@ -355,16 +461,14 @@ namespace HotelReservation
         }
 
         // Giriş kutularını temizler.
-        private void ClearInputs()
+        protected override void ClearInputs()
         {
-            gridRooms.CurrentCell=null; gridRooms.ClearSelection(); txtRoomNumber.Clear();
+            txtRoomNumber.Clear();
             txtFloor.Clear();
+            suggestedPrice = null;
+            cmbRoomType.SelectedIndex = -1;
             txtPrice.Clear();
             chkMaintenance.Checked = false;
         }
     }
 }
-
-
-
-
