@@ -4,9 +4,9 @@ Windows, .NET 8 SDK + Desktop Runtime and SQL Server LocalDB (MSSQLLocalDB) are 
 From the repository root run ` .\Start-Demo.ps1 ` in PowerShell. Use this command every time.
 Do not run 06_demo_data.sql for this copy. It is a separate small example.
 
-First run: set a disposable password (10-128 characters) for the eight accounts in your local
-demo only. Sign in as Admin or with one of the exported usernames. Do not use a real password.
-The original database, credentials and permissions are not changed.
+Start-Demo opens Overview directly as a read-only guest without a password.
+Staff accounts are preserved as data. New copies use random credentials that are never displayed.
+The normal application still requires login and uses its usual database.
 A snapshot-specific HotelDemo_ database is created. Later runs reuse it, including any local edits.
 The overview uses the computer date. A snapshot freezes records, not the calendar or future changes.
 Never run the backup/restore feature against a database you intend to keep without verifying the target.

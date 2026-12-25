@@ -65,7 +65,7 @@ void Export(){
     File.WriteAllBytes(file,bytes);
     Console.WriteLine("Demo/Hotel.json ready. No passwords exported.");
 }
-static void ImportRows(SqlConnection c,SqlTransaction tx,string name, JsonElement records,string pass){
+static void ImportRows(SqlConnection c,SqlTransaction tx,string name, JsonElement records){
     var dt=new DataTable();
     using(var reader=Cmd(c,tx,$"SELECT TOP 0 * FROM dbo.[{name}]").ExecuteReader()){
         for(int i=0;i<reader.FieldCount;i++)dt.Columns.Add(reader.GetName(i),reader.GetFieldType(i));
@@ -77,7 +77,8 @@ static void ImportRows(SqlConnection c,SqlTransaction tx,string name, JsonElemen
             row[col]=value.Value.ValueKind==JsonValueKind.Null?DBNull.Value:value.Value.Deserialize(col.DataType)!;
         }
         if(name=="AppUsers"){
-            var pw=PasswordHelper.CreatePassword(pass);
+            // The guest never signs in as a copied staff account.
+            var pw=PasswordHelper.CreatePassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
             row["PasswordHash"]=pw.Hash;row["PasswordSalt"]=pw.Salt;row["PasswordIterations"]=pw.Iterations;
         }
         dt.Rows.Add(row);
@@ -97,16 +98,6 @@ void Install(){
     using var master=Open("master");
     if(Cmd(master,null,$"SELECT DB_ID(N'{db}')").ExecuteScalar() is DBNull){
         var batches=Scripts().SelectMany(Batches).ToList();
-        Console.Write("Yerel demo hesaplari icin yeni sifre (10-128 karakter): ");
-        string pass="";
-        while(true){
-            var key=Console.ReadKey(true);
-            if(key.Key==ConsoleKey.Enter)break;
-            if(key.Key==ConsoleKey.Backspace && pass.Length>0)pass=pass[..^1];
-            else if(!char.IsControl(key.KeyChar))pass+=key.KeyChar;
-        }
-        Console.WriteLine();
-        if(string.IsNullOrWhiteSpace(pass)||pass.Length is <10 or >128)throw new Exception("Invalid password length");
         Cmd(master,null,$"CREATE DATABASE [{db}]").ExecuteNonQuery();
         using var c=Open(db);
         using var tx=c.BeginTransaction();
@@ -114,7 +105,7 @@ void Install(){
         foreach(var batch in batches) Cmd(c,tx,batch).ExecuteNonQuery();
         // Only the starter types created in this brand-new database.
         Cmd(c,tx,"DELETE FROM dbo.RoomTypes").ExecuteNonQuery();
-        foreach(var t in tables)ImportRows(c,tx,t,doc.RootElement.GetProperty(t),pass);
+        foreach(var t in tables)ImportRows(c,tx,t,doc.RootElement.GetProperty(t));
         Cmd(c,tx,"EXEC sys.sp_addextendedproperty @name=N'HotelDemoSource',@value=N'"+db+"'").ExecuteNonQuery();
         tx.Commit();
     }
@@ -131,4 +122,3 @@ try {
     else throw new Exception("Use export or install");
     return 0;
 } catch(Exception ex){Console.Error.WriteLine(ex.Message);return 1;}
-
