@@ -66,6 +66,7 @@ internal sealed class MainForm : HotelWindow
             Link("Reservations", '\uE787', () => OpenPage("Reservations", () => new ReservationForm()));
             Link("Rooms", '\uE8D7', () => OpenPage("Rooms", () => new RoomForm()));
             Link("Customers", '\uE716', () => OpenPage("Customers", () => new CustomerForm()));
+            Link("Reports", '\uE9D9', () => OpenPage("Reports", () => new ReportsForm()));
             Link("Deleted records", '\uE74D', () => OpenPage("Deleted records", () => new DeletedRecordsForm()));
         }
         if (UserSession.IsAdmin)
@@ -380,3 +381,4 @@ internal sealed class MainForm : HotelWindow
         }
     }
 }
+

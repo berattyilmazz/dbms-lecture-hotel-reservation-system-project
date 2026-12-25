@@ -21,6 +21,47 @@ internal static class Ui
         ["Initial Admin Setup"] = "İlk yönetici kurulumu",
         ["Front desk"] = "Resepsiyon",
         ["FD"] = "RS",
+        ["Reports"] = "Raporlar",
+        ["Customer history"] = "Müşteri geçmişi",
+        ["Occupancy and revenue"] = "Doluluk ve ciro",
+        ["Preferred room types"] = "Tercih edilen oda tipleri",
+        ["Payment status"] = "Ödeme durumu",
+        ["Daily arrivals and departures"] = "Günlük giriş ve çıkışlar",
+        ["Start date"] = "Başlangıç tarihi",
+        ["End date"] = "Bitiş tarihi",
+        ["Overall summary"] = "Genel özet",
+        ["By room type"] = "Oda tipine göre",
+        ["Run the report to view records."] = "Kayıtları görmek için raporu çalıştırın.",
+        ["Run report"] = "Raporu çalıştır",
+        ["Export Excel"] = "Excel dışa aktar",
+        ["Report exported successfully."] = "Rapor başarıyla dışa aktarıldı.",
+        ["Could not export report:"] = "Rapor dışa aktarılamadı:",
+        ["Could not load report:"] = "Rapor yüklenemedi:",
+        ["End date must not be earlier than start date."] = "Bitiş tarihi başlangıç tarihinden önce olamaz.",
+        ["No records found."] = "Kayıt bulunamadı.",
+        ["Preference Rank"] = "Tercih sırası",
+        ["Reservation Count"] = "Rezervasyon sayısı",
+        ["Total Nights"] = "Toplam gece",
+        ["Total Revenue"] = "Toplam gelir",
+        ["Reservation Share Percent"] = "Rezervasyon payı (%)",
+        ["Remaining Amount"] = "Kalan tutar",
+        ["Reservation Status"] = "Rezervasyon durumu",
+        ["Payment Status"] = "Ödeme durumu",
+        ["Movement Type"] = "Hareket türü",
+        ["Movement Status"] = "Hareket durumu",
+        ["Waiting"] = "Bekliyor",
+        ["Total Rooms"] = "Toplam oda",
+        ["Available Room Nights"] = "Müsait oda-gece",
+        ["Occupied Room Nights"] = "Dolu oda-gece",
+        ["Occupancy Rate Percent"] = "Doluluk oranı (%)",
+        ["Room Revenue"] = "Konaklama geliri",
+        ["Collected Revenue"] = "Tahsil edilen gelir",
+        ["Pending Payments"] = "Bekleyen ödemeler",
+        ["Room Count"] = "Oda sayısı",
+        ["Day Count"] = "Gün sayısı",
+        ["Start Date"] = "Başlangıç tarihi",
+        ["End Date"] = "Bitiş tarihi",
+        ["Nights"] = "Gece sayısı",
         ["Overview"] = "Genel bakış",
         ["Refresh"] = "Yenile",
         ["Reservations"] = "Rezervasyonlar",
@@ -313,7 +354,7 @@ internal static class Ui
     public static void FormatCell(object? sender,DataGridViewCellFormattingEventArgs e)
     {
         if(!Turkish || e.ColumnIndex<0 || sender is not DataGridView grid || e.Value is not string value)return;
-        if(grid.Columns[e.ColumnIndex].Name is "Visit" or "Status" or "RoomType" or "PaymentMethod")
+        if(grid.Columns[e.ColumnIndex].Name is "Visit" or "Status" or "RoomType" or "PaymentMethod" or "ReservationStatus" or "PaymentStatus" or "MovementStatus" or "MovementType")
         {e.Value=T(value);e.FormattingApplied=true;}
     }
 
@@ -428,3 +469,4 @@ internal sealed class LanguageBar : Panel
         base.Dispose(disposing);
     }
 }
+
