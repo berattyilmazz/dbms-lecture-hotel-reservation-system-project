@@ -11,9 +11,10 @@
 
 1. Create a database named `HotelReservationDb`.
 2. Open and run `Database_Scripts/01_schema.sql` once.
-3. Check that the seven tables were created.
+3. Check that the seven tables were created (script 05 adds the eighth).
 4. Open and run `Database_Scripts/04_rooms_reservations.sql`.
 5. Open and run `Database_Scripts/05_customers_archive_import.sql`.
+6. Open and run `Database_Scripts/06_reports.sql`.
 
 Run the schema script only on a new database. It creates tables and
 will report errors if the tables already exist.
@@ -26,13 +27,17 @@ The `05` script adds the `DeletedCustomerRecords` table, extra columns
 for the reservation archive, and the stored procedures for deleting and
 importing. Run it after `04`. It can also be run again.
 
+The `06_reports.sql` script adds the two stored procedures and three views
+used by the **Reports** screen. Without it the reports cannot be opened.
+It can also be run again.
+
 ## Room types and optional presentation data
 
 Opening Rooms as Admin or with Insert permission fills in missing Single,
 Double and Suite types. Existing types, prices and capacities are preserved.
 Read-only users do not create data. This is not a substitute for the initial
 schema and procedure setup above. On an existing installation with the schema
-already present, run 04 and 05 if the procedures or triggers are missing.
+already present, run 04, 05 and 06_reports if procedures, triggers or views are missing.
 
 For an empty local demo only, run Database_Scripts/06_demo_data.sql once
 after 01, 04 and 05, before entering rooms or customers. It skips nonempty
@@ -68,6 +73,13 @@ For SQL Server Express, use `Server=localhost\SQLEXPRESS`.
 
 The initial setup is available only when the `AppUsers` table is empty.
 Do not share or commit passwords.
+
+## User Management
+
+Log in as `Admin` and open **User management** to add users, set their Read,
+Insert, Update and Delete permissions, activate or deactivate an account,
+change a password, or delete a user. The Admin account itself cannot be
+deactivated, deleted or restricted; only its password can be changed.
 
 ## Customer Import and Export
 

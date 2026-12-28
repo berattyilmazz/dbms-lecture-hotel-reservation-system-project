@@ -18,13 +18,13 @@ namespace HotelReservation
             txtFilePath.PlaceholderText="Path to a .bak file";
             Row(Caption("Choose a file path that SQL Server can access."),42);
             Fields(1,Field("Backup file",txtFilePath));
-            Actions(ActionButton("Browse",BrowseButton_Click),ActionButton("Back up",BackupButton_Click,primary:true));
+            Actions(ActionButton("Browse",BrowseButton_Click),ActionButton("Backup",BackupButton_Click,primary:true));
             Row(Caption("Restore database",15,true),38);
             var warning=Caption("Restoring replaces the current database and disconnects active users. Check the selected backup before continuing.");
             warning.ForeColor=Color.FromArgb(128,55,46);
             warning.AutoEllipsis=false;
             Row(warning,84);
-            Actions(ActionButton("Restore backup",RestoreButton_Click,danger:true));
+            Actions(ActionButton("Restore",RestoreButton_Click,danger:true));
             Finish("Backup and restore",740,545,820);
         }
 
@@ -110,7 +110,7 @@ namespace HotelReservation
                 return;
             }
 
-            DialogResult answer = HotelNotice.Confirm(this, "An existing backup file at this path will be overwritten. Continue?", "Backup", "Back up");
+            DialogResult answer = HotelNotice.Confirm(this, "An existing backup file at this path will be overwritten. Continue?", "Backup", "Backup");
 
             if (answer != DialogResult.Yes)
             {

@@ -5,6 +5,9 @@ From the repository root run ` .\Start-Demo.ps1 ` in PowerShell. Use this comman
 Do not run 06_demo_data.sql for this copy. It is a separate small example.
 
 Start-Demo opens Overview directly as a read-only guest without a password.
+To show the Admin screens, run ` .\Start-Demo.ps1 -Admin `. It asks for a new password for the
+demo Admin account and then opens the normal login screen (username: Admin).
+The copy includes the reports, sample payments and a few deleted records.
 Staff accounts are preserved as data. New copies use random credentials that are never displayed.
 The normal application still requires login and uses its usual database.
 A snapshot-specific HotelDemo_ database is created. Later runs reuse it, including any local edits.

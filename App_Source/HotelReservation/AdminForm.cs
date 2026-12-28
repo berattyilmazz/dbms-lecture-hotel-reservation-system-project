@@ -13,7 +13,8 @@ namespace HotelReservation
         private TextBox txtPassword;
         private DataGridView gridUsers;
         private readonly TextBox search = Input(100);
-        private readonly RoundedButton save;
+        private readonly RoundedButton save, toggleActive, deleteUser, resetPassword;
+        private readonly TextBox txtNewPassword = Input(128);
         private DataTable? accounts;
         private bool binding;
 
@@ -60,7 +61,14 @@ namespace HotelReservation
             Row(Caption("Permissions for the selected account",13,true),32);
             Group(-1,4,100,28,false,chkRead,chkInsert,chkUpdate,chkDelete);
             save = ActionButton("Save permissions", SavePermissions_Click, primary:true);
-            Actions(save);
+            toggleActive = ActionButton("Deactivate", ToggleActive_Click);
+            deleteUser = ActionButton("Delete user", DeleteUser_Click, danger:true);
+            Actions(save, toggleActive, deleteUser);
+            txtNewPassword.UseSystemPasswordChar = true;
+            txtNewPassword.PlaceholderText = "At least 10 characters";
+            resetPassword = ActionButton("Reset password", ResetPassword_Click);
+            Group(-1,2,185,66,false,Field("New password for the selected account",txtNewPassword),
+                AlignedButton(resetPassword));
             Finish("User management",960,650);
             Shown+=(_,_)=>LoadUsers();
         }
@@ -128,7 +136,8 @@ namespace HotelReservation
                         CanRead,
                         CanInsert,
                         CanUpdate,
-                        CanDelete
+                        CanDelete,
+                        IsActive
                     FROM AppUsers
                     ORDER BY UserName;
                 ";
@@ -241,6 +250,10 @@ namespace HotelReservation
             var row = gridUsers.CurrentRow?.DataBoundItem as DataRowView;
             bool editable = row != null && !string.Equals(row["UserName"] as string, "Admin", StringComparison.OrdinalIgnoreCase);
             save.Enabled = chkRead.Enabled = chkInsert.Enabled = chkUpdate.Enabled = chkDelete.Enabled = editable;
+            toggleActive.Enabled = deleteUser.Enabled = editable;
+            resetPassword.Enabled = txtNewPassword.Enabled = row != null;
+            txtNewPassword.Clear();
+            Ui.Write(toggleActive, row == null || Convert.ToBoolean(row["IsActive"]) ? "Deactivate" : "Activate");
             if (row == null)
             {
                 chkRead.Checked = chkInsert.Checked = chkUpdate.Checked = chkDelete.Checked = false;
@@ -323,6 +336,93 @@ namespace HotelReservation
             catch (Exception ex)
             {
                 HotelNotice.Error(this, "Could not update permissions:\n" + ex.Message);
+            }
+        }
+
+        // Tabloda seçili kullanıcıyı döndürür, seçim yoksa uyarı verir.
+        private DataRowView? SelectedUser()
+        {
+            if (gridUsers.CurrentRow?.DataBoundItem is DataRowView row) return row;
+            HotelNotice.Warning(this, "Please select a user.");
+            return null;
+        }
+
+        // Seçili hesabı pasif yapar ya da tekrar aktif eder.
+        private void ToggleActive_Click(object? sender, EventArgs e)
+        {
+            if (SelectedUser() is not DataRowView row) return;
+            int userId = Convert.ToInt32(row["UserId"]);
+            bool activate = !Convert.ToBoolean(row["IsActive"]);
+
+            try
+            {
+                if (!AuthService.SetActive(userId, activate))
+                {
+                    HotelNotice.Error(this, "User could not be updated.");
+                    return;
+                }
+
+                LoadUsers(userId);
+                HotelNotice.Success(this, activate ? "User activated." : "User deactivated.");
+            }
+            catch (Exception ex)
+            {
+                HotelNotice.Error(this, "Could not update user:\n" + ex.Message);
+            }
+        }
+
+        // Seçili hesabın parolasını değiştirir.
+        private void ResetPassword_Click(object? sender, EventArgs e)
+        {
+            if (SelectedUser() is not DataRowView row) return;
+            string password = txtNewPassword.Text;
+
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 10)
+            {
+                HotelNotice.Warning(this, "Password must be at least 10 characters long.");
+                return;
+            }
+
+            try
+            {
+                if (!AuthService.ResetPassword(Convert.ToInt32(row["UserId"]), password))
+                {
+                    HotelNotice.Error(this, "User could not be updated.");
+                    return;
+                }
+
+                txtNewPassword.Clear();
+                HotelNotice.Success(this, "Password updated.");
+            }
+            catch (Exception ex)
+            {
+                HotelNotice.Error(this, "Could not update user:\n" + ex.Message);
+            }
+        }
+
+        // Onay alındıktan sonra seçili hesabı siler.
+        private void DeleteUser_Click(object? sender, EventArgs e)
+        {
+            if (SelectedUser() is not DataRowView row) return;
+
+            DialogResult answer = HotelNotice.Confirm(this,
+                "Permanently delete this user?\n" + row["UserName"], "Delete user", "Delete");
+            if (answer != DialogResult.Yes) return;
+
+            try
+            {
+                if (!AuthService.DeleteUser(Convert.ToInt32(row["UserId"])))
+                {
+                    HotelNotice.Error(this, "User could not be updated.");
+                    return;
+                }
+
+                LoadUsers();
+                HotelNotice.Success(this, "User deleted.");
+            }
+            catch (Exception ex)
+            {
+                HotelNotice.Error(this, "Could not delete user:\n" + ex.Message);
             }
         }
     }

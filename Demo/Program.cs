@@ -7,6 +7,8 @@ using System.Security.Cryptography;
 
 const string file = "Demo/Hotel.json";
 string[] tables = ["RoomTypes","Rooms","Customers","AppUsers","Reservations","Payments","DeletedReservationRecords","DeletedCustomerRecords"];
+// Change this when the scripts or sample rows below change, so a new copy is installed.
+const string demoVersion = "2";
 const string publicUsers = "UserId,UserName,CanRead,CanInsert,CanUpdate,CanDelete,IsActive,CreatedAt";
 string[] accounts=["Admin","TestUser","accountant.zeynep.arslan","auditor.deniz.ozkan","intern.can.yilmaz","manager.emre.kaya","nightdesk.mert.aydin","receptionist.elif.demir"];
 static SqlConnection Open(string db) {
@@ -16,7 +18,7 @@ static SqlConnection Open(string db) {
     c.Open();return c;
 }
 static SqlCommand Cmd(SqlConnection c,SqlTransaction? tx,string sql)=>new(sql,c,tx){CommandTimeout=90};
-static string[] Scripts()=>["01_schema.sql","04_rooms_reservations.sql","05_customers_archive_import.sql"];
+static string[] Scripts()=>["01_schema.sql","04_rooms_reservations.sql","05_customers_archive_import.sql","06_reports.sql"];
 static IEnumerable<string> Batches(string script){
     var text=File.ReadAllText(Path.Combine("Database_Scripts",script));
     text=Regex.Replace(text,@"(?im)^[ \t]*USE[ \t]+HotelReservationDb;[ \t]*\r?$","");
@@ -90,11 +92,57 @@ static void ImportRows(SqlConnection c,SqlTransaction tx,string name, JsonElemen
     if((int)Cmd(c,tx,$"SELECT COUNT(*) FROM dbo.[{name}]").ExecuteScalar()! !=dt.Rows.Count)
         throw new Exception("Count mismatch: "+name);
 }
+// The snapshot has no payments or deleted records. Add synthetic ones so that
+// the payment, revenue and archive screens are not empty.
+static void AddSamplePaymentsAndArchive(SqlConnection c,SqlTransaction tx){
+    Cmd(c,tx,@"
+        INSERT dbo.Payments (ReservationId,Amount,PaymentDate,PaymentMethod,Status)
+        SELECT ReservationId, CASE WHEN ReservationId%3=0 THEN TotalAmount ELSE TotalAmount/2 END,
+               DATEADD(hour,14,CAST(CheckInDate AS datetime2(0))),
+               CASE ReservationId%2 WHEN 0 THEN N'Credit Card' ELSE N'Cash' END, N'Completed'
+        FROM dbo.Reservations WHERE Status=N'CheckedIn' AND TotalAmount>0;
+        INSERT dbo.Payments (ReservationId,Amount,PaymentDate,PaymentMethod,Status)
+        SELECT ReservationId, TotalAmount/2, CreatedAt, N'Bank Transfer', N'Pending'
+        FROM dbo.Reservations WHERE Status=N'Reserved' AND ReservationId%2=0 AND TotalAmount>0;
+        DECLARE @first int=(SELECT MIN(ReservationId) FROM dbo.Reservations WHERE Status=N'Reserved');
+        DECLARE @last int=(SELECT MAX(ReservationId) FROM dbo.Reservations WHERE Status=N'Reserved');
+        DECLARE @guest int=(SELECT MAX(c.CustomerId) FROM dbo.Customers c
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.Reservations r WHERE r.CustomerId=c.CustomerId));
+        EXEC dbo.sp_DeleteReservation @first,N'Demo';
+        EXEC dbo.sp_DeleteReservation @last,N'Demo';
+        EXEC dbo.sp_DeleteCustomer @guest,N'Demo';").ExecuteNonQuery();
+}
+static string ReadPassword(){
+    if(Console.IsInputRedirected)return Console.ReadLine()??"";
+    var text=new System.Text.StringBuilder();
+    while(true){
+        var key=Console.ReadKey(true);
+        if(key.Key==ConsoleKey.Enter){Console.WriteLine();return text.ToString();}
+        if(key.Key==ConsoleKey.Backspace){if(text.Length>0){text.Length--;Console.Write("\b \b");}}
+        else if(!char.IsControl(key.KeyChar)){text.Append(key.KeyChar);Console.Write('*');}
+    }
+}
+// Sets the Admin password of the installed demo copy only.
+void SetAdminPassword(){
+    string db=File.ReadAllText("Demo/target.local").Trim();
+    if(!Regex.IsMatch(db,@"\AHotelDemo_[A-F0-9]{12}\z"))throw new Exception("Invalid demo database");
+    Console.Write("Choose a password for the demo Admin account (at least 10 characters): ");
+    string password=ReadPassword();
+    if(string.IsNullOrWhiteSpace(password)||password.Length<10)throw new Exception("Password must be at least 10 characters long.");
+    var pw=PasswordHelper.CreatePassword(password);
+    using var c=Open(db);
+    using var cmd=Cmd(c,null,"UPDATE dbo.AppUsers SET PasswordHash=@h,PasswordSalt=@s,PasswordIterations=@i,IsActive=1 WHERE UserName=N'Admin'");
+    cmd.Parameters.AddWithValue("@h",pw.Hash);
+    cmd.Parameters.AddWithValue("@s",pw.Salt);
+    cmd.Parameters.AddWithValue("@i",pw.Iterations);
+    if(cmd.ExecuteNonQuery()!=1)throw new Exception("Admin account not found.");
+    Console.WriteLine("Sign in as Admin with this password.");
+}
 void Install(){
     var bytes=File.ReadAllBytes(file);
     using var doc=JsonDocument.Parse(bytes);
     Validate(doc.RootElement);
-    string db="HotelDemo_"+Convert.ToHexString(SHA256.HashData(bytes))[..12];
+    string db="HotelDemo_"+Convert.ToHexString(SHA256.HashData([..bytes,..System.Text.Encoding.UTF8.GetBytes(demoVersion)]))[..12];
     using var master=Open("master");
     if(Cmd(master,null,$"SELECT DB_ID(N'{db}')").ExecuteScalar() is DBNull){
         var batches=Scripts().SelectMany(Batches).ToList();
@@ -106,6 +154,7 @@ void Install(){
         // Only the starter types created in this brand-new database.
         Cmd(c,tx,"DELETE FROM dbo.RoomTypes").ExecuteNonQuery();
         foreach(var t in tables)ImportRows(c,tx,t,doc.RootElement.GetProperty(t));
+        AddSamplePaymentsAndArchive(c,tx);
         Cmd(c,tx,"EXEC sys.sp_addextendedproperty @name=N'HotelDemoSource',@value=N'"+db+"'").ExecuteNonQuery();
         tx.Commit();
     }
@@ -118,7 +167,8 @@ void Install(){
 try {
     if(args is ["export"]) Export();
     else if(args is ["install"]) Install();
+    else if(args is ["admin"]) SetAdminPassword();
     else if(args is ["check"])Console.WriteLine(Scripts().SelectMany(Batches).Count()+" SQL batches");
-    else throw new Exception("Use export or install");
+    else throw new Exception("Use export, install, admin or check");
     return 0;
 } catch(Exception ex){Console.Error.WriteLine(ex.Message);return 1;}
