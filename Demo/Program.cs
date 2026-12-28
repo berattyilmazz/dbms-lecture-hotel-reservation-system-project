@@ -16,7 +16,7 @@ static SqlConnection Open(string db) {
     c.Open();return c;
 }
 static SqlCommand Cmd(SqlConnection c,SqlTransaction? tx,string sql)=>new(sql,c,tx){CommandTimeout=90};
-static string[] Scripts()=>["01_schema.sql","04_rooms_reservations.sql","05_customers_archive_import.sql"];
+static string[] Scripts()=>["01_schema.sql","04_rooms_reservations.sql","05_customers_archive_import.sql","06_reports.sql"];
 static IEnumerable<string> Batches(string script){
     var text=File.ReadAllText(Path.Combine("Database_Scripts",script));
     text=Regex.Replace(text,@"(?im)^[ \t]*USE[ \t]+HotelReservationDb;[ \t]*\r?$","");
@@ -112,6 +112,14 @@ void Install(){
     using var check=Open(db);
     if(Cmd(check,null,"SELECT CAST(value AS nvarchar(128)) FROM sys.extended_properties WHERE class=0 AND name=N'HotelDemoSource'").ExecuteScalar() as string !=db)
         throw new Exception("Incomplete installation or name conflict. No existing database overwritten.");
+    if (Cmd(check, null, "SELECT OBJECT_ID(N'dbo.sp_SearchReservationsByCustomer', N'P')").ExecuteScalar() is DBNull
+        || Cmd(check, null, "SELECT OBJECT_ID(N'dbo.vw_DailyCheckInOutList', N'V')").ExecuteScalar() is DBNull)
+    {
+        using var rtx = check.BeginTransaction();
+        Cmd(check, rtx, "SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;").ExecuteNonQuery();
+        foreach (var batch in Batches("06_reports.sql")) Cmd(check, rtx, batch).ExecuteNonQuery();
+        rtx.Commit();
+    }
     File.WriteAllText("Demo/target.local",db);
     Console.WriteLine("Ready: "+db);
 }

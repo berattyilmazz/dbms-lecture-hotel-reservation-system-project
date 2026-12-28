@@ -242,7 +242,7 @@ internal class DeskForm : UserControl
         return wrapper;
     }
 
-    protected DataGridView Table(string caption,int tab=-1,int height=180,string empty="No records to display.",TextBox? search=null)
+    protected DataGridView Table(string caption,int tab=-1,int height=180,string empty="No records to display.",TextBox? search=null,bool horizontalScroll=false)
     {
         var box=new RoundedPanel { Padding=Padding.Empty };
         var label=Caption(caption,15,true);
@@ -279,6 +279,42 @@ internal class DeskForm : UserControl
             grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.None;
             foreach (DataGridViewColumn c in grid.Columns)
             {
+            if (horizontalScroll)
+            {
+                c.HeaderText=c.Name switch {
+                    "ReservationId" => "Reservation ID",
+                    "CustomerId" => "Customer ID",
+                    "RoomTypeId" => "Room Type ID",
+                    "PaymentId" => "Payment ID",
+                    "RoomNumber" => "Room",
+                    "CheckInDate" => "Check-in",
+                    "CheckOutDate" => "Check-out",
+                    "FloorNumber" => "Floor",
+                    "NationalId" => "National ID",
+                    "PassportNo" => "Passport",
+                    "UserName" => "Username",
+                    "CanUpdate" => "Update",
+                    "CanRead" => "Read",
+                    "CanDelete" => "Delete",
+                    "CanInsert" => "Insert",
+                    "IsActive" => "Active",
+                    "NightlyPrice" => "Nightly rate",
+                    _ => Regex.Replace(c.Name,"(?<!^)[A-Z]"," $0")
+                };
+                if (c.ValueType == typeof(decimal))
+                {
+                    c.DefaultCellStyle.Format = "N2";
+                    c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
+                if (c.Name is "CheckInDate" or "CheckOutDate" or "StartDate" or "EndDate")
+                    c.DefaultCellStyle.Format = "dd.MM.yyyy";
+                if (c.Name is "DeletedAt" or "CreatedAt" or "PaymentDate" or "LastPaymentDate")
+                    c.DefaultCellStyle.Format = "dd.MM.yyyy HH:mm";
+                if (c.Name == "Status")
+                    c.DefaultCellStyle.Font = badgeFont;
+                c.MinimumWidth = Px(68);
+                continue;
+            }
             c.HeaderText=c.Name switch {
                 "ReservationId" or "PaymentId" or "CustomerId" => "ID", "RoomNumber"=>"Room",
                 "CheckInDate"=>"Check-in", "CheckOutDate"=>"Check-out","FloorNumber"=>"Floor",
@@ -312,6 +348,21 @@ internal class DeskForm : UserControl
             if (c.Name == "RoomType") unit = 136;
             c.MinimumWidth=Px(unit);
             c.FillWeight=unit;
+            }
+            if (horizontalScroll)
+            {
+                Ui.Headers(grid);
+                if (grid.Columns.Count > 8)
+                {
+                    grid.ScrollBars = ScrollBars.Both;
+                    grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
+                }
+                else
+                {
+                    grid.ScrollBars = ScrollBars.Vertical;
+                    grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+                }
+                return;
             }
             grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;
             Ui.Headers(grid);

@@ -2,7 +2,7 @@
 
 Windows, .NET 8 SDK + Desktop Runtime and SQL Server LocalDB (MSSQLLocalDB) are required.
 From the repository root run ` .\Start-Demo.ps1 ` in PowerShell. Use this command every time.
-Do not run 06_demo_data.sql for this copy. It is a separate small example.
+Do not run 07_demo_data.sql for this copy. It is a separate small example.
 
 Start-Demo opens Overview directly as a read-only guest without a password.
 Staff accounts are preserved as data. New copies use random credentials that are never displayed.
